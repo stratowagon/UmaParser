@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using UmaParser.DataModel.ResponseData;
+using UmaParser.Json;
 using UmaParser.ObjectModel;
 
 namespace UmaParser.Import;
@@ -26,7 +27,7 @@ public static class CaptureImportService
         UmaApiResponse? response;
         try
         {
-            response = JsonSerializer.Deserialize<UmaApiResponse>(json, UmaCaptureJson.Options);
+            response = JsonSerializer.Deserialize(json, UmaJsonContext.Default.UmaApiResponse);
         }
         catch (Exception ex)
         {

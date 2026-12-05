@@ -6,13 +6,19 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>UmaParser</RootNamespace>
     <AssemblyName>UmaParser.Web</AssemblyName>
+    <!--
+      Capture JSON uses UmaJsonContext. Reflection stays available because Blazor's
+      JS interop serializes object[] when it attaches the root component. Turning
+      JsonSerializerIsReflectionEnabledByDefault off makes that call throw after trimming.
+    -->
   </PropertyGroup>
 
-  <!--
-    The two packages below are the Blazor WebAssembly host from the SDK template.
-    Capture JSON in Core uses the reflection serializer, so the published app keeps
-    that serializer (the SDK default for this project type) and does not trim Core.
-  -->
+  <!-- Debug `dotnet run` stays on the interpreter. Release publish compiles to WebAssembly AOT. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RunAOTCompilation>true</RunAOTCompilation>
+  </PropertyGroup>
+
+  <!-- The two packages below are the Blazor WebAssembly host from the SDK template. -->
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="8.0.33" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="8.0.33" PrivateAssets="all" />
@@ -20,10 +26,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\UmaParser.Core\UmaParser.Core.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <TrimmerRootAssembly Include="UmaParser.Core" />
   </ItemGroup>
 
   <!-- GitHub Pages skips paths that start with "_" unless this file is at the site root. -->

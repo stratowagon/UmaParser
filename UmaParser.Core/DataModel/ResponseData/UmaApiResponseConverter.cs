@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Serialization;
+using UmaParser.Json;
 using UmaParser.ObjectModel;
 
 namespace UmaParser.DataModel.ResponseData
@@ -31,15 +32,15 @@ namespace UmaParser.DataModel.ResponseData
             // Check for known types using your existing detection logic
             if (IsTeamTrialResponse(payload))
             {
-                var teamData = JsonSerializer.Deserialize<TeamRaceData>(payloadJson, options);
+                TeamRaceData? teamData = JsonSerializer.Deserialize(payloadJson, UmaJsonContext.Default.TeamRaceData);
                 if (teamData != null)
                 {
                     return new TeamTrialResult(teamData);
                 }
             }
 
-            // Fallback for unknown response types
-            return JsonSerializer.Deserialize<FallbackUmaApiResponse>(payloadJson, options);
+            // Fallback for unknown response types.
+            return JsonSerializer.Deserialize(payloadJson, UmaJsonContext.Default.FallbackUmaApiResponse);
         }
 
         private static bool IsTeamTrialResponse(JsonElement element)
@@ -50,7 +51,20 @@ namespace UmaParser.DataModel.ResponseData
 
         public override void Write(Utf8JsonWriter writer, UmaApiResponse value, JsonSerializerOptions options)
         {
-            JsonSerializer.Serialize(writer, value, options);
+            // Use the concrete contract. Serializing through `options` would call this converter again.
+            switch (value)
+            {
+                case TeamTrialResult trial when trial.Data is { } data:
+                    JsonSerializer.Serialize(writer, data, UmaJsonContext.Default.TeamRaceData);
+                    break;
+                case FallbackUmaApiResponse:
+                    JsonSerializer.Serialize(writer, value, UmaJsonContext.Default.FallbackUmaApiResponse);
+                    break;
+                default:
+                    writer.WriteStartObject();
+                    writer.WriteEndObject();
+                    break;
+            }
         }
     }
 }

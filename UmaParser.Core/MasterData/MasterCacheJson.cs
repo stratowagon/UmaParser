@@ -1,4 +1,5 @@
 using System.Text.Json;
+using UmaParser.Json;
 
 namespace UmaParser.MasterData;
 
@@ -13,7 +14,7 @@ internal static class MasterCacheJson
         error = null;
         try
         {
-            var cache = JsonSerializer.Deserialize<MasterCacheFile>(json);
+            MasterCacheFile? cache = JsonSerializer.Deserialize(json, UmaJsonContext.Default.MasterCacheFile);
             if (cache?.Sections.Count > 0)
             {
                 catalog.ImportFromCache(cache);
