@@ -30,6 +30,39 @@
     <ProjectReference Include="..\UmaParser.Core\UmaParser.Core.csproj" />
   </ItemGroup>
 
+  <!--
+    app.css is not fingerprinted by the Blazor SDK. Without a new URL, a browser
+    that already visited this port keeps the previous stylesheet and the new
+    markup renders unstyled. The hash is the first 12 hex chars of SHA-256.
+  -->
+  <UsingTask TaskName="StampAppCssVersion" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <IndexFile ParameterType="System.String" Required="true" />
+      <Version ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        string html = File.ReadAllText(IndexFile);
+        string updated = html.Replace("href=\"css/app.css\"", "href=\"css/app.css?v=" + Version + "\"");
+        if (!string.Equals(html, updated, StringComparison.Ordinal))
+        {
+          File.WriteAllText(IndexFile, updated);
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="CacheBustAppCss" AfterTargets="Publish">
+    <GetFileHash Files="$(PublishDir)wwwroot/css/app.css" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_AppCssHash" />
+    </GetFileHash>
+    <PropertyGroup>
+      <_CssVersion>$([System.String]::Copy('%(_AppCssHash.FileHash)').Substring(0, 12))</_CssVersion>
+    </PropertyGroup>
+    <StampAppCssVersion IndexFile="$(PublishDir)wwwroot/index.html" Version="$(_CssVersion)" />
+  </Target>
+
   <!-- GitHub Pages skips paths that start with "_" unless this file is at the site root. -->
   <Target Name="WriteNoJekyll" AfterTargets="Publish">
     <MakeDir Directories="$(PublishDir)wwwroot" />

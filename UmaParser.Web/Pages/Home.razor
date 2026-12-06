@@ -3,7 +3,6 @@
 @using System.Buffers
 @using System.Diagnostics
 @using UmaParser.Import
-@using UmaParser.MasterData
 @inject WebSession Session
 @inject IJSRuntime JS
 @inject NavigationManager Nav
@@ -13,50 +12,31 @@
 <div class="shell">
     <header class="top">
         <h1>UmaParser</h1>
-        <nav class="menubar" aria-label="Commands">
-            <div class="menu">
-                <button type="button" class="menu-root" aria-expanded='@MenuOpen("file")' @onclick='() => ToggleMenu("file")'>File</button>
-                @if (_menu == "file")
+        <div class="top-actions">
+            <button type="button" class="tool" @onclick="OpenOptions">
+                <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="currentColor" d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.2 7.2 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.58.22-1.13.54-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.31.6.22l2.39-.96c.5.4 1.05.72 1.63.94l.36 2.54c.05.24.26.42.5.42h3.84c.24 0 .45-.18.5-.42l.36-2.54c.58-.22 1.13-.54 1.63-.94l2.39.96c.22.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z" />
+                </svg>
+                Options
+            </button>
+            <button type="button" class="tool" title="@ThemeTitle" aria-label="@ThemeTitle" @onclick="ToggleTheme">
+                @if (_theme == ColorTheme.Dark)
                 {
-                    <div class="menu-pop" role="menu">
-                        <button type="button" role="menuitem" @onclick="ClearFromMenu" disabled="@(!Session.HasLoaded || _busy)">Clear All Data</button>
-                    </div>
+                    <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4" fill="currentColor" />
+                        <g stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                            <path d="M12 2.5v2.2M12 19.3v2.2M4.4 4.4l1.6 1.6M18 18l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.4 19.6 6 18M18 6l1.6-1.6" />
+                        </g>
+                    </svg>
                 }
-            </div>
-            <div class="menu">
-                <button type="button" class="menu-root" aria-expanded='@MenuOpen("options")' @onclick='() => ToggleMenu("options")'>Options</button>
-                @if (_menu == "options")
+                else
                 {
-                    <div class="menu-pop" role="menu">
-                        <button type="button" role="menuitem" @onclick="OpenOptions">Preferences...</button>
-                    </div>
+                    <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="currentColor" d="M21 14.5A8.5 8.5 0 0 1 9.5 3 7 7 0 1 0 21 14.5z" />
+                    </svg>
                 }
-            </div>
-            <div class="menu">
-                <button type="button" class="menu-root" aria-expanded='@MenuOpen("view")' @onclick='() => ToggleMenu("view")'>View</button>
-                @if (_menu == "view")
-                {
-                    <div class="menu-pop" role="menu">
-                        <button type="button" role="menuitemradio" aria-checked="@(_colorMode == ColorMode.System)" @onclick="() => SetColorMode(ColorMode.System)">@Mark(ColorMode.System) System</button>
-                        <button type="button" role="menuitemradio" aria-checked="@(_colorMode == ColorMode.Light)" @onclick="() => SetColorMode(ColorMode.Light)">@Mark(ColorMode.Light) Light</button>
-                        <button type="button" role="menuitemradio" aria-checked="@(_colorMode == ColorMode.Dark)" @onclick="() => SetColorMode(ColorMode.Dark)">@Mark(ColorMode.Dark) Dark</button>
-                    </div>
-                }
-            </div>
-            <div class="menu">
-                <button type="button" class="menu-root" aria-expanded='@MenuOpen("master")' @onclick='() => ToggleMenu("master")'>Master Data</button>
-                @if (_menu == "master")
-                {
-                    <div class="menu-pop" role="menu">
-                        <button type="button" role="menuitem" @onclick="ShowMasterStatus">Status...</button>
-                        <label class="menu-file">
-                            Load name catalog...
-                            <InputFile OnChange="OnCatalog" accept=".json,application/json" />
-                        </label>
-                    </div>
-                }
-            </div>
-        </nav>
+            </button>
+        </div>
     </header>
 
     <nav class="tabs" aria-label="Screens">
@@ -110,25 +90,6 @@
         }
     </main>
 
-    @if (_menu != null)
-    {
-        <button type="button" class="menu-dismiss" aria-label="Close menu" @onclick="() => _menu = null"></button>
-    }
-
-    @if (_masterOpen)
-    {
-        <div class="modal-back" @onclick="() => _masterOpen = false">
-            <div class="modal master-status" role="dialog" aria-labelledby="master-title" @onclick:stopPropagation="true">
-                <h2 id="master-title">Master data</h2>
-                <p>@Session.MasterStatus</p>
-                <p class="hint">This browser uses that catalog. It does not open master.mdb or a folder on disk. Load a master-cache.json file from the desktop app to replace the built-in names.</p>
-                <div class="opt-actions">
-                    <button type="button" class="on" @onclick="() => _masterOpen = false">OK</button>
-                </div>
-            </div>
-        </div>
-    }
-
     @if (_optionsOpen)
     {
         <OptionsDialog Preferences="Session.Preferences"
@@ -160,9 +121,9 @@
 
     private bool _busy;
     private bool _optionsOpen;
-    private bool _masterOpen;
-    private string? _menu;
     private ColorMode _colorMode = ColorMode.System;
+
+    private string ThemeTitle => _theme == ColorTheme.Dark ? "Switch to light" : "Switch to dark";
     private readonly SystemThemeRelay _themeRelay = new();
     private DotNetObjectReference<SystemThemeRelay>? _themeRef;
     private bool _watching;
@@ -229,78 +190,21 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
-    private void SetColorMode(ColorMode mode)
+    private void ToggleTheme()
     {
-        _menu = null;
-        _colorMode = mode;
-        Session.Preferences.ColorMode = ColorModeSetting.Format(mode);
+        _colorMode = _theme == ColorTheme.Dark ? ColorMode.Light : ColorMode.Dark;
+        _theme = _colorMode == ColorMode.Dark ? ColorTheme.Dark : ColorTheme.Light;
+        Session.Preferences.ColorMode = ColorModeSetting.Format(_colorMode);
+        Session.SetTheme(_theme);
         if (JS is IJSInProcessRuntime js)
         {
-            js.InvokeVoid("umaTheme.setMode", ColorModeSetting.Format(mode));
-            _theme = js.Invoke<string>("umaTheme.get") == "dark" ? ColorTheme.Dark : ColorTheme.Light;
+            js.InvokeVoid("umaTheme.setMode", ColorModeSetting.Format(_colorMode));
         }
 
-        Session.SetTheme(_theme);
         SavePreferences();
     }
 
-    private void ToggleMenu(string menu) => _menu = _menu == menu ? null : menu;
-
-    private bool MenuOpen(string menu) => _menu == menu;
-
-    private string Mark(ColorMode mode) => _colorMode == mode ? "✓" : "\u00a0\u00a0";
-
-    private void OpenOptions()
-    {
-        _menu = null;
-        _optionsOpen = true;
-    }
-
-    private void ShowMasterStatus()
-    {
-        _menu = null;
-        _masterOpen = true;
-    }
-
-    private async Task OnCatalog(InputFileChangeEventArgs file)
-    {
-        _menu = null;
-        if (_busy)
-        {
-            _notice = "Finish the current load before replacing the name catalog.";
-            return;
-        }
-
-        try
-        {
-            await using Stream stream = file.File.OpenReadStream(32 * 1024 * 1024);
-            using var reader = new StreamReader(stream);
-            string json = await reader.ReadToEndAsync();
-            if (!GameMasterBootstrap.TryUseCacheJson(json, out string? error))
-            {
-                _notice = string.IsNullOrWhiteSpace(error) ? "That file is not a name catalog." : error;
-                return;
-            }
-
-            Session.NoteMasterStatus(GameMasterBootstrap.StatusLine());
-            if (Session.HasLoaded)
-            {
-                Session.PublishScreens();
-            }
-
-            _notice = null;
-        }
-        catch (Exception ex)
-        {
-            _notice = ex.Message;
-        }
-    }
-
-    private void ClearFromMenu()
-    {
-        _menu = null;
-        Clear();
-    }
+    private void OpenOptions() => _optionsOpen = true;
 
     private void CloseOptions() => _optionsOpen = false;
 

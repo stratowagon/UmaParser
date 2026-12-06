@@ -85,6 +85,11 @@
             };
         })();
     </script>
+    <!--
+      Publish rewrites this href to css/app.css?v=<hash of app.css>.
+      The hash changes when the stylesheet changes, so a browser that already
+      loaded localhost:5280 does not keep the previous app.css.
+    -->
     <link rel="stylesheet" href="css/app.css" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
 </head>

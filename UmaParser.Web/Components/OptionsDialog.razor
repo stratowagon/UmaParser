@@ -1,8 +1,11 @@
 @using System.Globalization
 
-<div class="modal-back" @onclick="Cancel">
-    <div class="modal" role="dialog" aria-labelledby="options-title" @onclick:stopPropagation="true">
-        <h2 id="options-title">Options</h2>
+<div class="modal-back" @ref="_back" tabindex="-1" @onclick="Cancel" @onkeydown="OnKey">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="options-title" @onclick:stopPropagation="true">
+        <div class="modal-bar">
+            <h2 id="options-title">Options</h2>
+            <button type="button" class="modal-x" @onclick="Cancel" aria-label="Close">×</button>
+        </div>
         <div class="opt-tabs">
             <button type="button" class="@Tab(true)" @onclick="() => _columns = true">Columns</button>
             <button type="button" class="@Tab(false)" @onclick="() => _columns = false">Performance</button>
@@ -92,10 +95,32 @@
     public EventCallback OnClose { get; set; }
 
     private ColumnOptionsEditor _editor = null!;
+    private ElementReference _back;
+    private bool _focused;
     private bool _columns = true;
     private string _soft = "";
     private string _hard = "";
     private string _error = "";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focused)
+        {
+            return;
+        }
+
+        _focused = true;
+        try
+        {
+            await _back.FocusAsync();
+        }
+        catch (Exception)
+        {
+            // The dialog still closes from the backdrop and the close button.
+        }
+    }
+
+    private Task OnKey(KeyboardEventArgs e) => e.Key == "Escape" ? Cancel() : Task.CompletedTask;
 
     protected override void OnInitialized()
     {
