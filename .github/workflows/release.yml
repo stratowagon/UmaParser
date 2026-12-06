@@ -1,0 +1,105 @@
+# Pushing a V* tag (V2.2.0, V1.1.1, V1.0, …) builds the desktop app and opens
+# a GitHub Release with UmaParser.exe attached. deploy-web.yml publishes the
+# web shell to GitHub Pages for the same tag.
+#
+# Re-running this workflow replaces UmaParser.exe on the existing release and
+# does not regenerate the notes, so edits made on the release page stay put.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "V*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+
+jobs:
+  release:
+    name: Publish UmaParser.exe and open the release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: ./.github/actions/setup-dotnet-8
+
+      - name: Read the version from the tag
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -notmatch '^V(\d+\.\d+(\.\d+){0,2})$') {
+            throw "Tag '$tag' is not a release version. Use V<major>.<minor>[.<patch>][.<revision>], for example V2.2.0."
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "RELEASE_VERSION=$($Matches[1])" -Encoding utf8NoBOM
+          Write-Host "Release version $($Matches[1])"
+
+      - name: Restore
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet restore UmaParser.sln
+
+      - name: Build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet build UmaParser.sln -c Release --no-restore
+
+      - name: Test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet test UmaParser.sln -c Release --no-build
+
+      - name: Publish UmaParser.exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+          & ./.github/scripts/publish-desktop.ps1 -Version $env:RELEASE_VERSION
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $tag = $env:GITHUB_REF_NAME
+          $exe = Join-Path $env:RUNNER_TEMP 'UmaParser.exe'
+          if (-not (Test-Path -LiteralPath $exe)) {
+            throw "Missing $exe"
+          }
+
+          # `gh release view` exits 1 when this tag has no release yet.
+          $PSNativeCommandUseErrorActionPreference = $false
+          & gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          $releaseExists = ($LASTEXITCODE -eq 0)
+          $PSNativeCommandUseErrorActionPreference = $true
+
+          if ($releaseExists) {
+            Write-Host "Release $tag already exists. Replacing UmaParser.exe and leaving the notes."
+            & gh release upload $tag $exe --clobber --repo $env:GITHUB_REPOSITORY
+          }
+          else {
+            Write-Host "Creating release $tag with generated notes."
+            & gh release create $tag $exe --repo $env:GITHUB_REPOSITORY --title $tag --generate-notes --verify-tag
+          }
+          if ($LASTEXITCODE -ne 0) {
+            throw "gh release failed with exit code $LASTEXITCODE"
+          }

@@ -1,0 +1,85 @@
+# Build and test on Windows, publish UmaParser.exe for download from the run,
+# and publish the web shell on Linux so a broken Release AOT build fails the PR.
+# Tag pushes are not CI. They run release.yml and deploy-web.yml.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+
+jobs:
+  windows:
+    name: Build, test, and publish
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: ./.github/actions/setup-dotnet-8
+
+      - name: Restore
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet restore UmaParser.sln
+
+      - name: Build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet build UmaParser.sln -c Release --no-restore
+
+      - name: Test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet test UmaParser.sln -c Release --no-build
+
+      - name: Publish UmaParser.exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+          & ./.github/scripts/publish-desktop.ps1
+
+      - name: Upload UmaParser.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: UmaParser-win-x64
+          path: ${{ runner.temp }}/UmaParser.exe
+          if-no-files-found: error
+
+  web:
+    name: Publish web (Release AOT)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: ./.github/actions/setup-dotnet-8
+
+      - name: Publish Blazor WebAssembly
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet publish UmaParser.Web/UmaParser.Web.csproj -c Release -o "${RUNNER_TEMP}/web"
+          test -f "${RUNNER_TEMP}/web/wwwroot/index.html"
+          test -f "${RUNNER_TEMP}/web/wwwroot/.nojekyll"

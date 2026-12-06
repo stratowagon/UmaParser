@@ -1,0 +1,29 @@
+name: Setup .NET 8
+description: Install the .NET 8 SDK, cache NuGet packages, and pin that SDK for the job.
+
+runs:
+  using: composite
+  steps:
+    - name: Install .NET 8
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 8.0.x
+        cache: true
+        cache-dependency-path: "**/*.csproj"
+
+    - name: Pin the .NET 8 SDK for this job
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+        & ./.github/scripts/use-dotnet-8.ps1
+
+    # UmaParser.Web sets RunAOTCompilation for Release, so building the solution
+    # fails with NETSDK1147 until this workload is installed. Publish still does
+    # the actual AOT compile.
+    - name: Install wasm-tools
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $PSNativeCommandUseErrorActionPreference = $true
+        dotnet workload install wasm-tools

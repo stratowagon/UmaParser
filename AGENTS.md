@@ -164,7 +164,31 @@ Open `master.mdb` read-only only at startup or on explicit refresh/browse, read 
 
 - One logical change per commit when possible.
 - If you regenerate `EmbeddedMasterFallback.cs`, mention the game/master version in the commit message.
-- Tag releases follow existing pattern (`V1.0`, `V1.1`, `V1.1.1`, etc.).
+- Tag releases follow the existing pattern (`V1.0`, `V1.1`, `V1.1.1`, `V2.1.0`). Pushing the tag publishes. See [Cutting a release](#cutting-a-release).
+
+## Cutting a release
+
+Merging to `master` runs CI only. A release is a `V*` tag on the commit that should ship.
+
+```powershell
+git checkout master
+git pull origin master
+git tag V2.2.0
+git push origin V2.2.0
+```
+
+That push runs two workflows:
+
+- `.github/workflows/release.yml` builds and tests on Windows, publishes a self-contained single-file `UmaParser.exe` whose file and product version are the tag (`V2.2.0` → `2.2.0`), and opens a GitHub Release with that exe and GitHub's generated notes. Edit the notes on the release page afterwards. A re-run replaces the exe and leaves the notes as they are.
+- `.github/workflows/deploy-web.yml` publishes the web shell to GitHub Pages for the same tag.
+
+Desktop publish settings are `UmaParser.Wpf/Properties/PublishProfiles/win-x64.pubxml` (self-contained, single-file, win-x64, compressed). The assembly name stays `UmaParser.Wpf`. The workflow copies `UmaParser.Wpf.exe` to `UmaParser.exe`.
+
+One-time repo setting, or the Pages job fails while the desktop release still succeeds: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+The release job creates the GitHub Release with `GITHUB_TOKEN` (`contents: write`). If that step fails with a 403, set **Settings → Actions → General → Workflow permissions** to **Read and write permissions**.
+
+CI (`.github/workflows/ci.yml`) runs on pull requests and on pushes to `master`. The Windows job uploads `UmaParser.exe` as a workflow artifact. It does not create a release.
 
 ## Cursor Cloud specific instructions
 
