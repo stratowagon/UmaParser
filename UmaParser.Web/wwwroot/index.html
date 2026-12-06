@@ -110,9 +110,12 @@
     </div>
 
     <script>
-        // File drops anywhere on the window use the same input the drop box does.
-        // captureFiles.js reads that input after its change event. A drop on the
-        // input itself is left to the browser, which already fires that change.
+        // File drops anywhere on the window, including the drop box, use the same
+        // input. captureFiles.js reads that input after one change event.
+        // dragover and drop both preventDefault, including when the target is the
+        // file input. Otherwise the browser opens each file in a new tab. The
+        // listeners are on the capture phase so a stopPropagation inside the box
+        // cannot skip that.
         (function () {
             var depth = 0;
             var hideFrame = 0;
@@ -125,12 +128,6 @@
                 }
 
                 return Array.prototype.indexOf.call(types, "Files") !== -1;
-            }
-
-            function isCaptureInput(target) {
-                return target instanceof HTMLInputElement
-                    && target.type === "file"
-                    && target.id === inputId;
             }
 
             function setDragging(on) {
@@ -205,7 +202,7 @@
                 event.preventDefault();
                 depth++;
                 showDrag();
-            }, { passive: false });
+            }, { capture: true, passive: false });
 
             document.addEventListener("dragover", function (event) {
                 if (!isFileDrag(event)) {
@@ -216,7 +213,7 @@
                 if (event.dataTransfer) {
                     event.dataTransfer.dropEffect = "copy";
                 }
-            }, { passive: false });
+            }, { capture: true, passive: false });
 
             document.addEventListener("dragleave", function () {
                 if (depth === 0) {
@@ -228,23 +225,21 @@
                     depth = 0;
                     hideDragSoon();
                 }
-            });
+            }, { capture: true });
 
             document.addEventListener("drop", function (event) {
                 var fileDrag = isFileDrag(event);
+                if (fileDrag) {
+                    // Cancel navigation for every file-drag target, including the
+                    // drop box. The file input does not accept the drop itself.
+                    event.preventDefault();
+                }
+
                 hideDragNow();
                 if (!fileDrag) {
                     return;
                 }
 
-                // The drop box is a file input. The browser assigns those files and
-                // fires change. preventDefault would cancel that, and dispatching
-                // change again would load the same drop twice.
-                if (isCaptureInput(event.target)) {
-                    return;
-                }
-
-                event.preventDefault();
                 var input = document.getElementById(inputId);
                 var files = event.dataTransfer && event.dataTransfer.files;
                 if (!input || !files || files.length === 0 || !assignFiles(input, files)) {
@@ -252,7 +247,7 @@
                 }
 
                 input.dispatchEvent(new Event("change", { bubbles: true }));
-            }, { passive: false });
+            }, { capture: true, passive: false });
 
             // A drag that started in the page (not an OS file drag) ends with dragend.
             window.addEventListener("dragend", hideDragNow);
