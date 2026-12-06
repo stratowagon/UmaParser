@@ -1,6 +1,6 @@
 @page "/"
+@using System.Buffers
 @using System.Diagnostics
-@using System.Text
 @using UmaParser.Import
 @inject WebSession Session
 @inject IJSRuntime JS
@@ -155,15 +155,38 @@
             // Progress paints at most every 100 ms. The grids skip those renders.
             _progress = $"Loading 0 of {count}";
             await PaintProgress(force: true);
-            for (int start = 0; start < count; start += ReadBatchSize)
+            int firstBatch = Math.Min(ReadBatchSize, count);
+            Task<int>? incoming = CaptureFileInterop.PrepareSlice(0, firstBatch, WebSession.MaxFileBytes);
+            for (int start = 0; start < count;)
             {
                 int batch = Math.Min(ReadBatchSize, count - start);
                 readClock.Start();
-                string packed = await CaptureFileInterop.ReadSlice(start, batch, WebSession.MaxFileBytes);
-                byte[] payload = Encoding.Latin1.GetBytes(packed);
-                List<IncomingCapture> captures = CapturePayload.Decode(payload);
+                int length = await incoming!;
+                byte[] rented = ArrayPool<byte>.Shared.Rent(Math.Max(length, 1));
+                List<IncomingCapture> captures;
+                try
+                {
+                    if (length > 0)
+                    {
+                        CaptureFileInterop.CopySlice(rented.AsSpan(0, length));
+                    }
+
+                    int next = start + batch;
+                    incoming = next < count
+                        ? CaptureFileInterop.PrepareSlice(next, Math.Min(ReadBatchSize, count - next), WebSession.MaxFileBytes)
+                        : null;
+                    captures = length == 0
+                        ? new List<IncomingCapture>()
+                        : CapturePayload.Decode(rented.AsSpan(0, length));
+                }
+                finally
+                {
+                    ArrayPool<byte>.Shared.Return(rented);
+                }
+
                 readClock.Stop();
 
+                // Stage while the browser reads the next batch.
                 foreach (IncomingCapture capture in captures)
                 {
                     stageClock.Start();
@@ -176,6 +199,7 @@
                     done++;
                 }
 
+                start += batch;
                 _progress = $"Loading {done} of {count}";
                 await PaintProgress(force: done == count);
             }
@@ -236,8 +260,20 @@
             $"UmaParser load: files={files} added={added} total={Ms(total)} ms ({Per(total, n)}/file) " +
             $"read={Ms(read)} ms ({Per(read, n)}/file) stage={Ms(stage)} ms ({Per(stage, n)}/file) " +
             $"publish={Ms(publish)} ms ({Per(publish, n)}/file) paint={Ms(paint)} ms ({Per(paint, n)}/file) " +
-            $"json={Ms(ImportPhaseTiming.Json)} ms scenarioDecode={Ms(ImportPhaseTiming.ScenarioDecode)} ms " +
-            $"scenarioParse={Ms(ImportPhaseTiming.ScenarioParse)} ms");
+            $"json={Ms(ImportPhaseTiming.Json)} ms (scan={Ms(ImportPhaseTiming.JsonScan)} bind={Ms(ImportPhaseTiming.JsonBind)}) " +
+            $"scenarioDecode={Ms(ImportPhaseTiming.ScenarioDecode)} ms scenarioParse={Ms(ImportPhaseTiming.ScenarioParse)} ms " +
+            $"model={Ms(ImportPhaseTiming.Model)} ms bookkeeping={Ms(ImportPhaseTiming.Bookkeeping)} ms other={Ms(Other(stage))}");
+    }
+
+    private static TimeSpan Other(TimeSpan stage)
+    {
+        TimeSpan accounted = ImportPhaseTiming.Json
+            + ImportPhaseTiming.ScenarioDecode
+            + ImportPhaseTiming.ScenarioParse
+            + ImportPhaseTiming.Model
+            + ImportPhaseTiming.Bookkeeping;
+        TimeSpan other = stage - accounted;
+        return other > TimeSpan.Zero ? other : TimeSpan.Zero;
     }
 
     private static string Ms(TimeSpan time) => time.TotalMilliseconds.ToString("0");

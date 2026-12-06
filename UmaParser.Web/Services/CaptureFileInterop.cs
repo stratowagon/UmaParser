@@ -25,7 +25,9 @@ internal static partial class CaptureFileInterop
     [JSImport("beginDrop", "umaparserCaptureFiles")]
     internal static partial int BeginDrop(int maxFiles);
 
-    [JSImport("readSlice", "umaparserCaptureFiles")]
-    [return: JSMarshalAs<JSType.Promise<JSType.String>>]
-    internal static partial Task<string> ReadSlice(int start, int count, double maxBytes);
+    [JSImport("prepareSlice", "umaparserCaptureFiles")]
+    internal static partial Task<int> PrepareSlice(int start, int count, double maxBytes);
+
+    [JSImport("copySlice", "umaparserCaptureFiles")]
+    internal static partial void CopySlice([JSMarshalAs<JSType.MemoryView>] Span<byte> destination);
 }

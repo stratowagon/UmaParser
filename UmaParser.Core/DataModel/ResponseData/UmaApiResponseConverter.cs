@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using UmaParser.DataModel.RaceScenario;
 using UmaParser.Import;
 using UmaParser.Json;
 using UmaParser.ObjectModel;
@@ -16,7 +17,9 @@ namespace UmaParser.DataModel.ResponseData
     {
         public override UmaApiResponse? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
+            long scanStarted = Stopwatch.GetTimestamp();
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
+            ImportPhaseTiming.AddJsonScan(Stopwatch.GetElapsedTime(scanStarted));
             JsonElement root = document.RootElement;
 
             // Normalize: if there's a "data" property, use only its content (strip headers)
@@ -32,19 +35,23 @@ namespace UmaParser.DataModel.ResponseData
             // into a second string before the serializer reads them again.
             if (IsTeamTrialResponse(payload))
             {
+                ScenarioDecodeCache.Begin();
+                ImportPhaseTiming.ScenarioMark scenarioBefore = ImportPhaseTiming.MarkScenario();
                 long started = Stopwatch.GetTimestamp();
                 TeamRaceData? teamData = JsonSerializer.Deserialize(payload, UmaJsonContext.Default.TeamRaceData);
-                ImportPhaseTiming.AddJson(Stopwatch.GetElapsedTime(started));
-                if (teamData != null)
+                ImportPhaseTiming.AddJsonBind(Stopwatch.GetElapsedTime(started) - ImportPhaseTiming.ScenarioSince(scenarioBefore));
+                if (teamData != null && teamData.RaceResultArray.Count > 0)
                 {
                     return new TeamTrialResult(teamData);
                 }
+
+                ScenarioDecodeCache.Clear();
             }
 
             // Fallback for unknown response types.
             long fallbackStarted = Stopwatch.GetTimestamp();
             FallbackUmaApiResponse? fallback = JsonSerializer.Deserialize(payload, UmaJsonContext.Default.FallbackUmaApiResponse);
-            ImportPhaseTiming.AddJson(Stopwatch.GetElapsedTime(fallbackStarted));
+            ImportPhaseTiming.AddJsonBind(Stopwatch.GetElapsedTime(fallbackStarted));
             return fallback;
         }
 

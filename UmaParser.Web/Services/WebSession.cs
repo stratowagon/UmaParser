@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using UmaParser.Import;
 using UmaParser.Presentation;
 using UmaParser.Settings;
@@ -46,12 +47,15 @@ public sealed class WebSession
     /// </summary>
     public bool Stage(IncomingCapture file)
     {
+        long started = Stopwatch.GetTimestamp();
         if (!_known.Add(Key(file)))
         {
+            ImportPhaseTiming.AddBookkeeping(Stopwatch.GetElapsedTime(started));
             return false;
         }
 
         string name = UniqueName(file.FileName);
+        ImportPhaseTiming.AddBookkeeping(Stopwatch.GetElapsedTime(started));
         _imports.Add(Import(name, file));
         NeedsPublish = true;
         return true;
@@ -117,7 +121,9 @@ public sealed class WebSession
         }
         else
         {
-            result = CaptureImportService.TryImport(fileName, file.JsonText);
+            result = file.JsonUtf8 == null
+                ? CaptureImportService.TryImport(fileName, jsonText: null)
+                : CaptureImportService.TryImport(fileName, file.JsonUtf8);
         }
 
         return result.WithFileTimestamp(file.LastModified.UtcDateTime);
@@ -161,7 +167,7 @@ public sealed class WebSession
 
 public sealed record IncomingCapture(
     string FileName,
-    string? JsonText,
+    byte[]? JsonUtf8,
     long Size,
     DateTimeOffset LastModified,
     string? ReadError);

@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Buffers;
+using System.Buffers.Text;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO.Compression;
@@ -99,6 +101,51 @@ namespace UmaParser.DataModel.RaceScenario
             ImportPhaseTiming.AddScenarioDecode(Stopwatch.GetElapsedTime(started, decoded));
             ImportPhaseTiming.AddScenarioParse(Stopwatch.GetElapsedTime(decoded, parsed));
             return data;
+        }
+
+        /// <summary>
+        /// Decodes a base64 gzip blob straight from its UTF-8 JSON bytes.
+        /// The rented buffer is returned before the parsed object is handed back.
+        /// </summary>
+        public static RaceScenarioData ParseUtf8(ReadOnlySpan<byte> base64Utf8)
+        {
+            long started = Stopwatch.GetTimestamp();
+            if (base64Utf8.IsEmpty)
+            {
+                ImportPhaseTiming.AddScenarioDecode(Stopwatch.GetElapsedTime(started));
+                return new RaceScenarioData();
+            }
+
+            int maxDecoded = Base64.GetMaxDecodedFromUtf8Length(base64Utf8.Length);
+            byte[] rented = ArrayPool<byte>.Shared.Rent(maxDecoded);
+            try
+            {
+                OperationStatus status = Base64.DecodeFromUtf8(base64Utf8, rented, out _, out int written);
+                if (status != OperationStatus.Done)
+                {
+                    throw new FormatException("Invalid race_scenario base64.");
+                }
+
+                byte[] raw;
+                using (var compressed = new MemoryStream(rented, 0, written, writable: false))
+                using (var gzip = new GZipStream(compressed, CompressionMode.Decompress))
+                using (var output = new MemoryStream())
+                {
+                    gzip.CopyTo(output);
+                    raw = output.ToArray();
+                }
+
+                long decoded = Stopwatch.GetTimestamp();
+                RaceScenarioData data = Parse(raw);
+                long parsed = Stopwatch.GetTimestamp();
+                ImportPhaseTiming.AddScenarioDecode(Stopwatch.GetElapsedTime(started, decoded));
+                ImportPhaseTiming.AddScenarioParse(Stopwatch.GetElapsedTime(decoded, parsed));
+                return data;
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(rented);
+            }
         }
 
         private static RaceSimulateFrameData ReadFrame(BinaryReader br, int horseNum)

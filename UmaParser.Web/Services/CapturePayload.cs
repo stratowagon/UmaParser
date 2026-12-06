@@ -8,7 +8,7 @@ namespace UmaParser.Web;
 /// </summary>
 internal static class CapturePayload
 {
-    internal static List<IncomingCapture> Decode(byte[] payload)
+    internal static List<IncomingCapture> Decode(ReadOnlySpan<byte> payload)
     {
         var captures = new List<IncomingCapture>();
         if (payload.Length < 4)
@@ -17,21 +17,21 @@ internal static class CapturePayload
         }
 
         int offset = 0;
-        int count = (int)BinaryPrimitives.ReadUInt32LittleEndian(payload.AsSpan(offset));
+        int count = (int)BinaryPrimitives.ReadUInt32LittleEndian(payload.Slice(offset));
         offset += 4;
         for (int i = 0; i < count; i++)
         {
             string name = ReadString(payload, ref offset);
-            long size = (long)BinaryPrimitives.ReadDoubleLittleEndian(payload.AsSpan(offset));
+            long size = (long)BinaryPrimitives.ReadDoubleLittleEndian(payload.Slice(offset));
             offset += 8;
-            long modifiedMs = (long)BinaryPrimitives.ReadDoubleLittleEndian(payload.AsSpan(offset));
+            long modifiedMs = (long)BinaryPrimitives.ReadDoubleLittleEndian(payload.Slice(offset));
             offset += 8;
             string error = ReadString(payload, ref offset);
-            int textLength = (int)BinaryPrimitives.ReadUInt32LittleEndian(payload.AsSpan(offset));
+            int textLength = (int)BinaryPrimitives.ReadUInt32LittleEndian(payload.Slice(offset));
             offset += 4;
-            string? json = textLength == 0
+            byte[]? json = textLength == 0
                 ? null
-                : Encoding.UTF8.GetString(payload, offset, textLength);
+                : payload.Slice(offset, textLength).ToArray();
             offset += textLength;
             var modified = modifiedMs > 0
                 ? DateTimeOffset.FromUnixTimeMilliseconds(modifiedMs)
@@ -47,11 +47,11 @@ internal static class CapturePayload
         return captures;
     }
 
-    private static string ReadString(byte[] payload, ref int offset)
+    private static string ReadString(ReadOnlySpan<byte> payload, ref int offset)
     {
-        int length = (int)BinaryPrimitives.ReadUInt32LittleEndian(payload.AsSpan(offset));
+        int length = (int)BinaryPrimitives.ReadUInt32LittleEndian(payload.Slice(offset));
         offset += 4;
-        string text = length == 0 ? "" : Encoding.UTF8.GetString(payload, offset, length);
+        string text = length == 0 ? "" : Encoding.UTF8.GetString(payload.Slice(offset, length));
         offset += length;
         return text;
     }

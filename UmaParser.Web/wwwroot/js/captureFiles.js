@@ -27,11 +27,19 @@ export function beginDrop(maxFiles) {
     return batchFiles.length;
 }
 
-export async function readSlice(start, count, maxBytes) {
+let prepared = null;
+
+export async function prepareSlice(start, count, maxBytes) {
     const end = Math.min(batchFiles.length, start + count);
     const slice = batchFiles.slice(start, end);
     const rows = await Promise.all(slice.map((file) => readOne(file, maxBytes)));
-    return encode(rows);
+    prepared = encode(rows);
+    return prepared.length;
+}
+
+export function copySlice(destination) {
+    destination.set(prepared);
+    prepared = null;
 }
 
 async function readOne(file, maxBytes) {
@@ -94,15 +102,5 @@ function encode(rows) {
         offset += row.bytes.length;
     }
 
-    return toLatin1(buffer);
-}
-
-function toLatin1(bytes) {
-    const parts = [];
-    const chunk = 8192;
-    for (let i = 0; i < bytes.length; i += chunk) {
-        parts.push(String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i + chunk, bytes.length))));
-    }
-
-    return parts.join("");
+    return buffer;
 }

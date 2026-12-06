@@ -22,7 +22,8 @@ namespace UmaParser.DataModel.ResponseData
         /// Base64-encoded, zipped, binary blob for race simulation data.
         /// </summary>
         [JsonPropertyName("race_scenario")]
-        public string RaceScenario { get; set; } = string.Empty; // base64
+        [JsonConverter(typeof(RaceScenarioUtf8Converter))]
+        public string RaceScenario { get; set; } = string.Empty; // base64, cleared after decode
 
         /// <summary>
         /// Chronological round order.
