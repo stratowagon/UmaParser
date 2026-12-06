@@ -104,28 +104,164 @@
         <a class="dismiss">✕</a>
     </div>
 
+    <!-- Shown while a file drag is over the page. pointer-events: none so the drop still hits the page. -->
+    <div id="file-drop-overlay" aria-hidden="true">
+        <p>Drop .json captures to load them</p>
+    </div>
+
     <script>
-        window.addEventListener("dragover", function (event) { event.preventDefault(); });
-        window.addEventListener("drop", function (event) {
-            if (event.target instanceof HTMLInputElement && event.target.type === "file") {
-                return;
+        // File drops anywhere on the window use the same input the drop box does.
+        // captureFiles.js reads that input after its change event. A drop on the
+        // input itself is left to the browser, which already fires that change.
+        (function () {
+            var depth = 0;
+            var hideFrame = 0;
+            var inputId = "capture-files";
+
+            function isFileDrag(event) {
+                var types = event.dataTransfer && event.dataTransfer.types;
+                if (!types) {
+                    return false;
+                }
+
+                return Array.prototype.indexOf.call(types, "Files") !== -1;
             }
 
-            event.preventDefault();
-            var input = document.getElementById("capture-files");
-            var files = event.dataTransfer && event.dataTransfer.files;
-            if (!input || !files || files.length === 0 || typeof DataTransfer === "undefined") {
-                return;
+            function isCaptureInput(target) {
+                return target instanceof HTMLInputElement
+                    && target.type === "file"
+                    && target.id === inputId;
             }
 
-            var transfer = new DataTransfer();
-            for (var i = 0; i < files.length; i++) {
-                transfer.items.add(files[i]);
+            function setDragging(on) {
+                document.documentElement.classList.toggle("is-file-drag", on);
             }
 
-            input.files = transfer.files;
-            input.dispatchEvent(new Event("change", { bubbles: true }));
-        });
+            function showDrag() {
+                if (hideFrame) {
+                    cancelAnimationFrame(hideFrame);
+                    hideFrame = 0;
+                }
+
+                setDragging(true);
+            }
+
+            function hideDragSoon() {
+                if (hideFrame) {
+                    return;
+                }
+
+                // dragleave fires when the pointer crosses into a child, then dragenter
+                // fires on that child in the same turn. Hiding on the next frame lets
+                // that dragenter cancel the hide, so the outline does not flicker.
+                hideFrame = requestAnimationFrame(function () {
+                    hideFrame = 0;
+                    if (depth === 0) {
+                        setDragging(false);
+                    }
+                });
+            }
+
+            function hideDragNow() {
+                depth = 0;
+                if (hideFrame) {
+                    cancelAnimationFrame(hideFrame);
+                    hideFrame = 0;
+                }
+
+                setDragging(false);
+            }
+
+            function assignFiles(input, files) {
+                // Copy into a new FileList. The drag's own FileList can be cleared
+                // when the drop event ends, before Blazor reads the input.
+                if (typeof DataTransfer !== "undefined") {
+                    try {
+                        var transfer = new DataTransfer();
+                        for (var i = 0; i < files.length; i++) {
+                            transfer.items.add(files[i]);
+                        }
+
+                        input.files = transfer.files;
+                        if (input.files && input.files.length === files.length) {
+                            return true;
+                        }
+                    } catch (e) { }
+                }
+
+                try {
+                    input.files = files;
+                    return !!(input.files && input.files.length === files.length);
+                } catch (e) {
+                    return false;
+                }
+            }
+
+            document.addEventListener("dragenter", function (event) {
+                if (!isFileDrag(event)) {
+                    return;
+                }
+
+                event.preventDefault();
+                depth++;
+                showDrag();
+            }, { passive: false });
+
+            document.addEventListener("dragover", function (event) {
+                if (!isFileDrag(event)) {
+                    return;
+                }
+
+                event.preventDefault();
+                if (event.dataTransfer) {
+                    event.dataTransfer.dropEffect = "copy";
+                }
+            }, { passive: false });
+
+            document.addEventListener("dragleave", function () {
+                if (depth === 0) {
+                    return;
+                }
+
+                depth--;
+                if (depth <= 0) {
+                    depth = 0;
+                    hideDragSoon();
+                }
+            });
+
+            document.addEventListener("drop", function (event) {
+                var fileDrag = isFileDrag(event);
+                hideDragNow();
+                if (!fileDrag) {
+                    return;
+                }
+
+                // The drop box is a file input. The browser assigns those files and
+                // fires change. preventDefault would cancel that, and dispatching
+                // change again would load the same drop twice.
+                if (isCaptureInput(event.target)) {
+                    return;
+                }
+
+                event.preventDefault();
+                var input = document.getElementById(inputId);
+                var files = event.dataTransfer && event.dataTransfer.files;
+                if (!input || !files || files.length === 0 || !assignFiles(input, files)) {
+                    return;
+                }
+
+                input.dispatchEvent(new Event("change", { bubbles: true }));
+            }, { passive: false });
+
+            // A drag that started in the page (not an OS file drag) ends with dragend.
+            window.addEventListener("dragend", hideDragNow);
+            document.addEventListener("keydown", function (event) {
+                if (event.key === "Escape") {
+                    hideDragNow();
+                }
+            });
+        })();
     </script>
     <script src="_framework/blazor.webassembly.js"></script>
 </body>
