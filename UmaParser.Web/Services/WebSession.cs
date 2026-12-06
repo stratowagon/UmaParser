@@ -26,11 +26,18 @@ public sealed class WebSession
 
     public string StatusText { get; private set; } = "Drop one or more .json capture files.";
 
+    public ColorTheme Theme { get; private set; } = ColorTheme.Light;
+
+    /// <summary>Kind of the last published batch. The shell uses this to pick the same tab as the desktop app.</summary>
+    public TeamTrialBatchKind BatchKind { get; private set; } = TeamTrialBatchKind.Empty;
+
+    public ResultsScreen Results { get; private set; } = ResultsScreen.Empty;
+
     public SkillsScreen Skills { get; private set; } = SkillsScreen.Empty;
 
     public TracksScreen Tracks { get; private set; } = TracksScreen.Empty;
 
-    /// <summary>Files included in <see cref="Skills"/> and <see cref="Tracks"/>. Unchanged while a drop is still parsing.</summary>
+    /// <summary>Files included in the published screens. Unchanged while a drop is still parsing.</summary>
     public int LoadedCount { get; private set; }
 
     /// <summary>True after a drop has been published to the screens. False while files are only staged.</summary>
@@ -42,7 +49,7 @@ public sealed class WebSession
     public static long MaxFileBytes => MaxBytes;
 
     /// <summary>
-    /// Parses one capture into this session. Does not build Skills, Tracks, or any other screen.
+    /// Parses one capture into this session. Does not build Results, Skills, Tracks, or any other screen.
     /// Returns false when the file was already stored.
     /// </summary>
     public bool Stage(IncomingCapture file)
@@ -62,7 +69,22 @@ public sealed class WebSession
     }
 
     /// <summary>
-    /// Builds Skills and Tracks once from every capture staged so far.
+    /// Score colors follow the shell theme. A change repaints the open Results grid
+    /// and does not rebuild rows or re-read captures.
+    /// </summary>
+    public void SetTheme(ColorTheme theme)
+    {
+        if (Theme == theme)
+        {
+            return;
+        }
+
+        Theme = theme;
+        ResultsScreen.ApplyHeatTheme(Results.Rows, theme);
+    }
+
+    /// <summary>
+    /// Builds every screen once from every capture staged so far.
     /// Call this after the whole drop has been parsed, not after each file.
     /// </summary>
     public void PublishScreens()
@@ -80,8 +102,10 @@ public sealed class WebSession
         _imports.Clear();
         _known.Clear();
         _names.Clear();
+        Results = ResultsScreen.Empty;
         Skills = SkillsScreen.Empty;
         Tracks = TracksScreen.Empty;
+        BatchKind = TeamTrialBatchKind.Empty;
         StatusText = DropStatusText.Cleared;
         LoadedCount = 0;
         HasLoaded = false;
@@ -98,7 +122,9 @@ public sealed class WebSession
         NonTeamTrialLoad? singleRaceLoad = batch.Kind == TeamTrialBatchKind.MixedOrNonTT
             ? NonTeamTrialLoad.Collect(batch.SingleRaceImports)
             : null;
+        BatchKind = batch.Kind;
         var preferences = new GridColumnGridPreferences();
+        Results = ResultsScreen.Load(batch, Theme);
         Skills = SkillsScreen.Load(batch, preferences, singleRaceLoad);
         Tracks = TracksScreen.Load(batch, preferences, singleRaceLoad);
         StatusText = DropStatusText.For(batch, singleRaceLoad);

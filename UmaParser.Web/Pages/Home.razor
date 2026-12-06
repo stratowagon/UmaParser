@@ -39,7 +39,11 @@
     </div>
 
     <main class="main">
-        @if (_tab == ShellTab.Skills)
+        @if (_tab == ShellTab.Results)
+        {
+            <ResultsPanel Screen="Session.Results" Theme="_theme" />
+        }
+        else if (_tab == ShellTab.Skills)
         {
             <SkillsPanel Screen="Session.Skills" HasLoaded="Session.HasLoaded" Theme="_theme" OnSelect="SelectSkills" />
         }
@@ -69,7 +73,7 @@
         Tracks,
     }
 
-    private ShellTab _tab = ShellTab.Skills;
+    private ShellTab _tab = ShellTab.Results;
     private ColorTheme _theme = ColorTheme.Light;
     private const int MaxFilesPerDrop = 1000;
     private const int ReadBatchSize = 32;
@@ -92,7 +96,6 @@
 
     private string PlaceholderTitle => _tab switch
     {
-        ShellTab.Results => "Results",
         ShellTab.Analysis => "Team Analysis",
         ShellTab.Performance => "Performance",
         _ => "",
@@ -105,11 +108,14 @@
             string mode = js.Invoke<string>("umaTheme.get");
             _theme = mode == "dark" ? ColorTheme.Dark : ColorTheme.Light;
         }
+
+        Session.SetTheme(_theme);
     }
 
     private void ToggleTheme()
     {
         _theme = _theme == ColorTheme.Dark ? ColorTheme.Light : ColorTheme.Dark;
+        Session.SetTheme(_theme);
         if (JS is IJSInProcessRuntime js)
         {
             js.InvokeVoid("umaTheme.set", _theme == ColorTheme.Dark ? "dark" : "light");
@@ -213,12 +219,16 @@
                 if (added > 0 || Session.NeedsPublish)
                 {
                     publishClock.Start();
+                    Session.SetTheme(_theme);
                     Session.PublishScreens();
                     publishClock.Stop();
-                    if (_tab is ShellTab.Results or ShellTab.Analysis or ShellTab.Performance)
+                    _tab = Session.BatchKind switch
                     {
-                        _tab = ShellTab.Skills;
-                    }
+                        TeamTrialBatchKind.RosterMismatch => ShellTab.Results,
+                        TeamTrialBatchKind.MixedOrNonTT => ShellTab.Skills,
+                        TeamTrialBatchKind.RosterStats when _tab is ShellTab.Analysis or ShellTab.Performance => ShellTab.Skills,
+                        _ => _tab,
+                    };
                 }
                 else if (finished)
                 {

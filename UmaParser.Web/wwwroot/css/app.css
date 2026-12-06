@@ -199,6 +199,20 @@ button:disabled { opacity: 0.55; cursor: default; }
     font-size: 1.05rem;
 }
 
+.welcome {
+    white-space: pre-line;
+    max-width: 46rem;
+    line-height: 1.45;
+}
+
+tbody tr.boundary td {
+    border-top: 2px solid var(--line);
+}
+
+td.ace {
+    font-weight: 650;
+}
+
 .grid-wrap {
     overflow: auto;
     border: 1px solid var(--border);
