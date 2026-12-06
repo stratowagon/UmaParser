@@ -1,0 +1,185 @@
+@using System.Globalization
+
+<div class="modal-back" @ref="_back" tabindex="-1" @onclick="Cancel" @onkeydown="OnKey">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="options-title" @onclick:stopPropagation="true">
+        <div class="modal-bar">
+            <h2 id="options-title">Options</h2>
+            <button type="button" class="modal-x" @onclick="Cancel" aria-label="Close">×</button>
+        </div>
+        <div class="opt-tabs">
+            <button type="button" class="@Tab(true)" @onclick="() => _columns = true">Columns</button>
+            <button type="button" class="@Tab(false)" @onclick="() => _columns = false">Performance</button>
+        </div>
+
+        @if (_columns)
+        {
+            <div class="opt-columns">
+                <div class="opt-grids">
+                    @foreach (ColumnOptionGridChoice grid in _editor.Grids)
+                    {
+                        <button type="button" class="@(_editor.CurrentGridKey == grid.Key ? "on" : null)" @onclick="() => _editor.SelectGrid(grid.Key)">@grid.DisplayName</button>
+                    }
+                </div>
+                <div class="opt-detail">
+                    <p class="hint">@_editor.LockedColumnText</p>
+                    <div class="opt-list">
+                        @{
+                            IReadOnlyList<ColumnOptionRow> rows = _editor.Rows;
+                        }
+                        @for (int i = 0; i < rows.Count; i++)
+                        {
+                            int index = i;
+                            ColumnOptionRow row = rows[i];
+                            <div class="opt-line @(_editor.SelectedColumnIndex == index ? "selected" : null)" @onclick="() => _editor.SelectColumn(index)">
+                                <input type="checkbox"
+                                       checked="@row.IsVisible"
+                                       disabled="@(!row.IsAvailable)"
+                                       aria-label="@row.Header"
+                                       @onclick:stopPropagation="true"
+                                       @onchange="e => Toggle(index, e)" />
+                                <span>@row.Header</span>
+                            </div>
+                        }
+                    </div>
+                    <div class="opt-moves">
+                        <button type="button" @onclick="() => _editor.TryMoveSelected(-1)" disabled="@(!_editor.CanMoveUp)">Move Up</button>
+                        <button type="button" @onclick="() => _editor.TryMoveSelected(1)" disabled="@(!_editor.CanMoveDown)">Move Down</button>
+                        <button type="button" @onclick="() => _editor.RestoreColumnDefaults()">Restore Defaults</button>
+                    </div>
+                    <p class="hint">Description</p>
+                    <pre class="opt-desc">@_editor.Description</pre>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="opt-perf">
+                <p>The Performance chart marks a thin sample on each uma. Red when that uma's race count is below the red number. Yellow when the count is at least the red number and below the yellow number. At or above the yellow number there is no mark. Defaults are red below 10 and yellow from 10 up to, but not including, 20. Leave a box blank to keep its default. The red number has to be lower than the yellow number.</p>
+                <p class="hint">The dashed line is the mean of the current lineup's averages. Current means the roster in the newest file. Umas who are not on that roster stay on the chart and do not move the line.</p>
+                <label>
+                    <span>Red when races are below</span>
+                    <input @bind="_hard" @bind:event="oninput" />
+                </label>
+                <label>
+                    <span>Yellow when races are below</span>
+                    <input @bind="_soft" @bind:event="oninput" />
+                </label>
+                <p class="hint">Example with the defaults: 9 races is red, 10 through 19 are yellow, 20 or more has no mark.</p>
+                @if (!string.IsNullOrEmpty(_error))
+                {
+                    <p class="opt-error">@_error</p>
+                }
+                <button type="button" @onclick="RestoreSamples">Restore Defaults</button>
+            </div>
+        }
+
+        <div class="opt-actions">
+            <button type="button" @onclick="Apply">Apply</button>
+            <button type="button" @onclick="Cancel">Cancel</button>
+            <button type="button" class="on" @onclick="Ok">OK</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public UiPreferences Preferences { get; set; } = new();
+
+    [Parameter]
+    public GridColumnContext Context { get; set; } = GridColumnContext.Empty;
+
+    [Parameter]
+    public EventCallback OnApply { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private ColumnOptionsEditor _editor = null!;
+    private ElementReference _back;
+    private bool _focused;
+    private bool _columns = true;
+    private string _soft = "";
+    private string _hard = "";
+    private string _error = "";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focused)
+        {
+            return;
+        }
+
+        _focused = true;
+        try
+        {
+            await _back.FocusAsync();
+        }
+        catch (Exception)
+        {
+            // The dialog still closes from the backdrop and the close button.
+        }
+    }
+
+    private Task OnKey(KeyboardEventArgs e) => e.Key == "Escape" ? Cancel() : Task.CompletedTask;
+
+    protected override void OnInitialized()
+    {
+        _editor = ColumnOptionsEditor.Load(Preferences, Context);
+        PerformanceSampleThresholds thresholds = Preferences.SampleThresholds;
+        _soft = thresholds.Soft.ToString(CultureInfo.CurrentCulture);
+        _hard = thresholds.Hard.ToString(CultureInfo.CurrentCulture);
+    }
+
+    private string? Tab(bool columns) => _columns == columns ? "on" : null;
+
+    private void Toggle(int index, ChangeEventArgs e)
+    {
+        bool visible = e.Value is bool on && on;
+        _editor.SelectColumn(index);
+        _editor.TrySetVisible(index, visible);
+    }
+
+    private void RestoreSamples()
+    {
+        _soft = PerformanceSampleThresholds.DefaultSoft.ToString(CultureInfo.CurrentCulture);
+        _hard = PerformanceSampleThresholds.DefaultHard.ToString(CultureInfo.CurrentCulture);
+        _error = "";
+    }
+
+    private async Task Apply()
+    {
+        if (Write())
+        {
+            await OnApply.InvokeAsync();
+        }
+    }
+
+    private async Task Ok()
+    {
+        if (Write())
+        {
+            await OnApply.InvokeAsync();
+            await OnClose.InvokeAsync();
+        }
+    }
+
+    private Task Cancel() => OnClose.InvokeAsync();
+
+    private bool Write()
+    {
+        if (!PerformanceSampleThresholds.TryParse(_soft, _hard, out PerformanceSampleThresholds thresholds, out string error))
+        {
+            _error = error;
+            _columns = false;
+            return false;
+        }
+
+        _error = "";
+        _soft = thresholds.Soft.ToString(CultureInfo.CurrentCulture);
+        _hard = thresholds.Hard.ToString(CultureInfo.CurrentCulture);
+        _editor.WriteColumnsTo(Preferences);
+        Preferences.PerformanceSampleSoftThreshold = thresholds.Soft;
+        Preferences.PerformanceSampleHardThreshold = thresholds.Hard;
+        return true;
+    }
+}

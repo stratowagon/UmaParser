@@ -1,0 +1,88 @@
+@if (!Screen.ShowGrid)
+{
+    <p class="hint welcome">@ResultsScreen.Welcome</p>
+}
+else
+{
+    <div class="grid-wrap">
+        <table class="results">
+            <thead>
+                <tr>
+                    @for (int i = 0; i < Screen.Columns.Count; i++)
+                    {
+                        ResultsColumn column = Screen.Columns[i];
+                        <th scope="col" class="@NumClass(i)" title="@Tip(column)">@column.Header</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (ResultsGridRow row in Screen.Rows)
+                {
+                    <tr class="@RowClass(row)">
+                        @for (int i = 0; i < row.Cells.Count; i++)
+                        {
+                            ResultsCell cell = row.Cells[i];
+                            <td class="@CellClass(row, cell, i)" style="@ResultsStyle.For(cell, Theme)">@cell.Text</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public ResultsScreen Screen { get; set; } = ResultsScreen.Empty;
+
+    [Parameter]
+    public ColorTheme Theme { get; set; }
+
+    private bool _render = true;
+    private GridRenderGate _gate;
+
+    protected override void OnParametersSet() =>
+        _render = _gate.NeedsRender(Screen.Rows, Screen.Columns, Theme);
+
+    protected override bool ShouldRender() => _render;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (_render)
+        {
+            _gate.MarkRendered(Screen.Rows, Screen.Columns, Theme);
+        }
+    }
+
+    private string? NumClass(int index) =>
+        Screen.Kind == ResultsGridKind.RosterStats && index > 0 ? "num" : null;
+
+    private string CellClass(ResultsGridRow row, ResultsCell cell, int index)
+    {
+        string? numeric = NumClass(index);
+        if (!cell.Bold)
+        {
+            return numeric ?? "";
+        }
+
+        return numeric == null ? "ace" : "num ace";
+    }
+
+    private static string RowClass(ResultsGridRow row)
+    {
+        if (row.IsFooter && row.IsTeamBoundary)
+        {
+            return "total boundary";
+        }
+
+        if (row.IsFooter)
+        {
+            return "total";
+        }
+
+        return row.IsTeamBoundary ? "boundary" : "";
+    }
+
+    private static string? Tip(ResultsColumn column) =>
+        string.IsNullOrEmpty(column.ToolTip) ? null : column.ToolTip;
+}

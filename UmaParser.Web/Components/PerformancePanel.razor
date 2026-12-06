@@ -1,0 +1,248 @@
+@using System.Globalization
+
+<div class="perf">
+    <div class="panel-head">
+        <label>
+            Sort
+            <select value="@SortKey" @onchange="OnSort">
+                @foreach (PerformanceSortKey key in Keys)
+                {
+                    <option value="@key">@PerformanceSortSetting.Format(key)</option>
+                }
+            </select>
+        </label>
+        <button type="button" class="@DirClass(true)" @onclick="() => OnDirection.InvokeAsync(true)">Ascending</button>
+        <button type="button" class="@DirClass(false)" @onclick="() => OnDirection.InvokeAsync(false)">Descending</button>
+    </div>
+
+    @if (!Show)
+    {
+        <p class="hint empty-note">@Chart.EmptyMessage</p>
+    }
+    else
+    {
+        <p class="summary">@PerformanceChartEngine.Describe(Chart)</p>
+        <div class="perf-legend" aria-hidden="true">
+            @foreach (PerformanceScoreSource source in PerformanceScoreSources.StackOrder)
+            {
+                <span class="legend-item"><i class="swatch @SegmentClass(source)"></i>@PerformanceScoreSources.Label(source)</span>
+            }
+            <span class="legend-item"><i class="mark spread"></i>P25–P75, median, min/max</span>
+            <span class="legend-item"><i class="mark p90"></i>P90</span>
+            <span class="legend-item"><i class="mark team"></i>Current lineup average</span>
+            <span class="legend-item"><i class="mark current"></i>Current lineup</span>
+            <span class="legend-item"><i class="mark soft"></i>Short sample</span>
+            <span class="legend-item"><i class="mark hard"></i>Very short sample</span>
+        </div>
+        <div class="perf-scroll">
+            <div class="perf-axis">
+                <div class="baseline"></div>
+                @foreach (double tick in _ticks)
+                {
+                    <span class="tick" style="left:@AxisLeft(_scale.Fraction(tick))">
+                        <i></i>@tick.ToString("N0", CultureInfo.CurrentCulture)
+                    </span>
+                }
+            </div>
+            <div class="perf-body">
+                @if (_showLine)
+                {
+                    <div class="team-line" style="left:@AxisLeft(_lineFraction)"></div>
+                }
+                <Virtualize Items="_rows" Context="paint" ItemSize="44" OverscanCount="8">
+                    <div class="perf-row @(paint.Alt ? "alt" : null) @(paint.Row.InCurrentLineup ? "current" : null)" title="@paint.Row.Tooltip">
+                        <div class="perf-label">
+                            <div class="perf-name">
+                                <span class="short">@paint.Row.ShortName</span>
+                                @if (paint.Row.RankScore > 0)
+                                {
+                                    <span class="rating"> [@paint.Row.RankScore.ToString("N0", CultureInfo.CurrentCulture)]</span>
+                                }
+                            </div>
+                            <div class="perf-sub">
+                                @if (paint.Row.SampleWarning != PerformanceSampleWarning.None)
+                                {
+                                    <i class="sample-dot @SampleClass(paint.Row.SampleWarning)"></i>
+                                }
+                                <span class="prefix">@paint.Row.Distance · @paint.Row.Style ·</span>
+                                <span class="races @SampleClass(paint.Row.SampleWarning)">@PerformanceChartEngine.FormatRaceCount(paint.Row.TrialCount)</span>
+                            </div>
+                        </div>
+                        <div class="perf-plot">
+                            @foreach (BarSlice slice in Bars(paint.Row))
+                            {
+                                <i class="seg @slice.ClassName" style="left:@slice.Left;width:@slice.Width"></i>
+                            }
+                            <i class="spread" style="left:@Pct(_scale.Fraction(paint.Row.P25));width:@Width(paint.Row.P25, paint.Row.P75)"></i>
+                            <i class="whisker" style="left:@Pct(_scale.Fraction(paint.Row.Min))"></i>
+                            <i class="whisker" style="left:@Pct(_scale.Fraction(paint.Row.Max))"></i>
+                            <i class="median" style="left:@Pct(_scale.Fraction(paint.Row.Median))"></i>
+                            <i class="diamond" style="left:@Pct(_scale.Fraction(paint.Row.P90))"></i>
+                        </div>
+                    </div>
+                </Virtualize>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly PerformanceSortKey[] Keys = Enum.GetValues<PerformanceSortKey>();
+
+    [Parameter, EditorRequired]
+    public PerformanceChart Chart { get; set; } = new()
+    {
+        Available = false,
+        EmptyMessage = PerformanceChartEngine.DropMessage,
+    };
+
+    [Parameter]
+    public PerformanceSortKey SortKey { get; set; }
+
+    [Parameter]
+    public bool Ascending { get; set; }
+
+    [Parameter]
+    public EventCallback<PerformanceSortKey> OnSortKey { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> OnDirection { get; set; }
+
+    private bool _render = true;
+    private PerformanceChart? _shown;
+    private PerformanceSortKey _shownSort;
+    private bool _shownAscending;
+    private PerformanceChartScale _scale;
+    private bool _showLine;
+    private double _lineFraction;
+    private readonly List<double> _ticks = new();
+    private List<PaintRow> _rows = new();
+
+    private bool Show => Chart.Available && Chart.Rows.Count > 0;
+
+    protected override void OnParametersSet()
+    {
+        _render = !ReferenceEquals(_shown, Chart) || _shownSort != SortKey || _shownAscending != Ascending;
+        if (ReferenceEquals(_shown, Chart) || !Show)
+        {
+            return;
+        }
+
+        _scale = PerformanceChartScale.For(Chart);
+        _lineFraction = _scale.Fraction(Chart.TeamAverage);
+        _showLine = Chart.TeamAverage >= _scale.Min && Chart.TeamAverage <= _scale.Max;
+        _ticks.Clear();
+        if (_scale.Step > 0)
+        {
+            for (double tick = _scale.Min; tick <= _scale.Max + _scale.Step * 0.01; tick += _scale.Step)
+            {
+                _ticks.Add(tick);
+            }
+        }
+
+        var rows = new List<PaintRow>(Chart.Rows.Count);
+        for (int i = 0; i < Chart.Rows.Count; i++)
+        {
+            rows.Add(new PaintRow(Chart.Rows[i], i % 2 == 1));
+        }
+
+        _rows = rows;
+    }
+
+    protected override bool ShouldRender() => _render;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (_render)
+        {
+            _shown = Chart;
+            _shownSort = SortKey;
+            _shownAscending = Ascending;
+        }
+    }
+
+    private string DirClass(bool ascending) => Ascending == ascending ? "on" : "";
+
+    private Task OnSort(ChangeEventArgs e)
+    {
+        if (Enum.TryParse(e.Value?.ToString(), out PerformanceSortKey key))
+        {
+            return OnSortKey.InvokeAsync(key);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private IEnumerable<BarSlice> Bars(PerformanceUmaRow row)
+    {
+        double positive = 0;
+        foreach (PerformanceSegment segment in row.Segments)
+        {
+            if (segment.Average <= 0)
+            {
+                continue;
+            }
+
+            double left = _scale.Fraction(positive);
+            double right = _scale.Fraction(positive + segment.Average);
+            positive += segment.Average;
+            if (right - left < 0.002)
+            {
+                continue;
+            }
+
+            yield return new BarSlice(SegmentClass(segment.Source), Pct(left), Pct(right - left));
+        }
+
+        double negative = 0;
+        foreach (PerformanceSegment segment in row.Segments)
+        {
+            if (segment.Average >= 0)
+            {
+                continue;
+            }
+
+            double left = _scale.Fraction(negative + segment.Average);
+            double right = _scale.Fraction(negative);
+            negative += segment.Average;
+            if (right - left < 0.002)
+            {
+                continue;
+            }
+
+            yield return new BarSlice("deduction", Pct(left), Pct(right - left));
+        }
+    }
+
+    private static string Width(double start, double end, PerformanceChartScale scale) =>
+        Pct(Math.Max(0, scale.Fraction(end) - scale.Fraction(start)));
+
+    private string Width(double start, double end) => Width(start, end, _scale);
+
+    private static string Pct(double fraction) =>
+        (fraction * 100).ToString("0.###", CultureInfo.InvariantCulture) + "%";
+
+    private static string AxisLeft(double fraction) =>
+        "calc(232px + (100% - 250px) * " + fraction.ToString("0.######", CultureInfo.InvariantCulture) + ")";
+
+    private static string SegmentClass(PerformanceScoreSource source) => source switch
+    {
+        PerformanceScoreSource.FinishAndMargin => "finish",
+        PerformanceScoreSource.SkillWhite => "white",
+        PerformanceScoreSource.SkillGold => "gold",
+        PerformanceScoreSource.SkillUnique => "unique",
+        PerformanceScoreSource.StrongStart => "start",
+        _ => "style",
+    };
+
+    private static string SampleClass(PerformanceSampleWarning warning) => warning switch
+    {
+        PerformanceSampleWarning.Hard => "hard",
+        PerformanceSampleWarning.Soft => "soft",
+        _ => "",
+    };
+
+    private readonly record struct BarSlice(string ClassName, string Left, string Width);
+
+    private sealed record PaintRow(PerformanceUmaRow Row, bool Alt);
+}

@@ -455,62 +455,8 @@ public sealed class PerformanceChartView : FrameworkElement
 
     private static (double Min, double Max, double Step) Axis(PerformanceChart chart)
     {
-        double dataMin = 0;
-        double dataMax = chart.TeamAverage;
-        foreach (PerformanceUmaRow row in chart.Rows)
-        {
-            dataMin = Math.Min(dataMin, row.Min);
-            dataMax = Math.Max(dataMax, Math.Max(row.Max, Math.Max(row.P90, row.Average)));
-            double positive = 0;
-            double negative = 0;
-            foreach (PerformanceSegment segment in row.Segments)
-            {
-                if (segment.Average >= 0)
-                {
-                    positive += segment.Average;
-                }
-                else
-                {
-                    negative += segment.Average;
-                }
-            }
-
-            dataMax = Math.Max(dataMax, positive);
-            dataMin = Math.Min(dataMin, negative);
-        }
-
-        if (dataMax <= dataMin)
-        {
-            dataMax = dataMin + 1000;
-        }
-
-        double step = NiceStep((dataMax - dataMin) / 4.0);
-        double min = Math.Floor(dataMin / step) * step;
-        double max = Math.Ceiling(dataMax / step) * step;
-        if (max <= min)
-        {
-            max = min + step;
-        }
-
-        if (dataMax > max - step * 0.08)
-        {
-            max += step;
-        }
-
-        return (min, max, step);
-    }
-
-    private static double NiceStep(double raw)
-    {
-        if (raw <= 0 || double.IsNaN(raw) || double.IsInfinity(raw))
-        {
-            return 1;
-        }
-
-        double exp = Math.Pow(10, Math.Floor(Math.Log10(raw)));
-        double fraction = raw / exp;
-        double nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
-        return nice * exp;
+        PerformanceChartScale scale = PerformanceChartScale.For(chart);
+        return (scale.Min, scale.Max, scale.Step);
     }
 
     private enum LegendMark

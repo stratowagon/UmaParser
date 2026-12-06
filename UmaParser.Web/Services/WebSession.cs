@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using UmaParser.Analysis;
 using UmaParser.Import;
 using UmaParser.Presentation;
 using UmaParser.Settings;
@@ -16,21 +17,43 @@ public sealed class WebSession
     private readonly List<CaptureImportResult> _imports = new();
     private readonly HashSet<string> _known = new(StringComparer.Ordinal);
     private readonly HashSet<string> _names = new(StringComparer.OrdinalIgnoreCase);
+    private PerformanceChart _performanceBase = EmptyPerformance();
+    private PerformanceSortKey _performanceSort = PerformanceSortKey.Average;
+    private bool _performanceAscending = true;
+    private TeamTrialBatch? _batch;
+    private NonTeamTrialLoad? _singleRace;
 
     public WebSession(string masterStatus)
     {
         MasterStatus = masterStatus;
     }
 
-    public string MasterStatus { get; }
+    public UiPreferences Preferences { get; private set; } = new();
+
+    public string MasterStatus { get; private set; }
 
     public string StatusText { get; private set; } = "Drop one or more .json capture files.";
+
+    public ColorTheme Theme { get; private set; } = ColorTheme.Light;
+
+    /// <summary>Kind of the last published batch. The shell uses this to pick the same tab as the desktop app.</summary>
+    public TeamTrialBatchKind BatchKind { get; private set; } = TeamTrialBatchKind.Empty;
+
+    public ResultsScreen Results { get; private set; } = ResultsScreen.Empty;
+
+    public AnalysisScreen Analysis { get; private set; } = AnalysisScreen.Blank;
+
+    public PerformanceChart Performance { get; private set; } = EmptyPerformance();
+
+    public PerformanceSortKey PerformanceSort => _performanceSort;
+
+    public bool PerformanceSortAscending => _performanceAscending;
 
     public SkillsScreen Skills { get; private set; } = SkillsScreen.Empty;
 
     public TracksScreen Tracks { get; private set; } = TracksScreen.Empty;
 
-    /// <summary>Files included in <see cref="Skills"/> and <see cref="Tracks"/>. Unchanged while a drop is still parsing.</summary>
+    /// <summary>Files included in the published screens. Unchanged while a drop is still parsing.</summary>
     public int LoadedCount { get; private set; }
 
     /// <summary>True after a drop has been published to the screens. False while files are only staged.</summary>
@@ -42,7 +65,7 @@ public sealed class WebSession
     public static long MaxFileBytes => MaxBytes;
 
     /// <summary>
-    /// Parses one capture into this session. Does not build Skills, Tracks, or any other screen.
+    /// Parses one capture into this session. Does not build Results, Skills, Tracks, or any other screen.
     /// Returns false when the file was already stored.
     /// </summary>
     public bool Stage(IncomingCapture file)
@@ -62,7 +85,45 @@ public sealed class WebSession
     }
 
     /// <summary>
-    /// Builds Skills and Tracks once from every capture staged so far.
+    /// Score colors follow the shell theme. A change repaints the open Results grid
+    /// and does not rebuild rows or re-read captures.
+    /// </summary>
+    public void SetTheme(ColorTheme theme)
+    {
+        if (Theme == theme)
+        {
+            return;
+        }
+
+        Theme = theme;
+        ResultsScreen.ApplyHeatTheme(Results.Rows, theme);
+    }
+
+    /// <summary>
+    /// Replaces the saved preferences. When a drop is already published, columns, sort,
+    /// and sample thresholds are applied again without reading the capture files.
+    /// </summary>
+    public void UsePreferences(UiPreferences? preferences)
+    {
+        Preferences = preferences ?? new UiPreferences();
+        _performanceSort = Preferences.SortKey;
+        _performanceAscending = Preferences.SortAscending;
+        if (_batch != null)
+        {
+            ApplyBatch(keepSelection: true);
+        }
+    }
+
+    public void NoteMasterStatus(string status) => MasterStatus = status;
+
+    public GridColumnContext ColumnContext() => new()
+    {
+        IsTeamTrial = Skills.IsTeamTrial || Tracks.IsTeamTrial,
+        HasSkillLotMetadata = Skills.Report?.HasSkillLotMetadata ?? false,
+    };
+
+    /// <summary>
+    /// Builds every screen once from every capture staged so far.
     /// Call this after the whole drop has been parsed, not after each file.
     /// </summary>
     public void PublishScreens()
@@ -80,12 +141,43 @@ public sealed class WebSession
         _imports.Clear();
         _known.Clear();
         _names.Clear();
+        _batch = null;
+        _singleRace = null;
+        Results = ResultsScreen.Empty;
+        Analysis = AnalysisScreen.Blank;
+        _performanceBase = EmptyPerformance();
+        Performance = _performanceBase;
         Skills = SkillsScreen.Empty;
         Tracks = TracksScreen.Empty;
+        BatchKind = TeamTrialBatchKind.Empty;
         StatusText = DropStatusText.Cleared;
         LoadedCount = 0;
         HasLoaded = false;
         NeedsPublish = false;
+    }
+
+    public void SetPerformanceSort(PerformanceSortKey key)
+    {
+        if (_performanceSort == key)
+        {
+            return;
+        }
+
+        _performanceSort = key;
+        Preferences.PerformanceSort = PerformanceSortSetting.Format(key);
+        Performance = _performanceBase.Sorted(_performanceSort, _performanceAscending);
+    }
+
+    public void SetPerformanceAscending(bool ascending)
+    {
+        if (_performanceAscending == ascending)
+        {
+            return;
+        }
+
+        _performanceAscending = ascending;
+        Preferences.PerformanceSortAscending = ascending;
+        Performance = _performanceBase.Sorted(_performanceSort, _performanceAscending);
     }
 
     public void SelectSkills(int index) => Skills = Skills.Select(index);
@@ -94,14 +186,33 @@ public sealed class WebSession
 
     private void Rebuild()
     {
-        TeamTrialBatch batch = TeamTrialBatchBuilder.Build(_imports);
-        NonTeamTrialLoad? singleRaceLoad = batch.Kind == TeamTrialBatchKind.MixedOrNonTT
-            ? NonTeamTrialLoad.Collect(batch.SingleRaceImports)
+        _batch = TeamTrialBatchBuilder.Build(_imports);
+        _singleRace = _batch.Kind == TeamTrialBatchKind.MixedOrNonTT
+            ? NonTeamTrialLoad.Collect(_batch.SingleRaceImports)
             : null;
-        var preferences = new GridColumnGridPreferences();
-        Skills = SkillsScreen.Load(batch, preferences, singleRaceLoad);
-        Tracks = TracksScreen.Load(batch, preferences, singleRaceLoad);
-        StatusText = DropStatusText.For(batch, singleRaceLoad);
+        ApplyBatch(keepSelection: false);
+    }
+
+    private void ApplyBatch(bool keepSelection)
+    {
+        TeamTrialBatch batch = _batch ?? new TeamTrialBatch { Kind = TeamTrialBatchKind.Empty };
+        BatchKind = batch.Kind;
+        GridColumnGridPreferences analysis = Preferences.ColumnsFor(GridKeys.Analysis);
+        GridColumnGridPreferences skills = Preferences.ColumnsFor(GridKeys.Skills);
+        GridColumnGridPreferences tracks = Preferences.ColumnsFor(GridKeys.Tracks);
+        Results = ResultsScreen.Load(batch, Theme);
+        Analysis = AnalysisScreen.Load(batch, analysis);
+        _performanceBase = PerformanceChartEngine.Build(batch, Preferences.SampleThresholds);
+        Performance = _performanceBase.Sorted(_performanceSort, _performanceAscending);
+        Skills = keepSelection && !ReferenceEquals(Skills, SkillsScreen.Empty)
+            ? Skills.WithPreferences(skills)
+            : SkillsScreen.Load(batch, skills, _singleRace);
+        Tracks = keepSelection && !ReferenceEquals(Tracks, TracksScreen.Empty)
+            ? Tracks.WithPreferences(tracks)
+            : TracksScreen.Load(batch, tracks, _singleRace);
+        StatusText = batch.Kind == TeamTrialBatchKind.RosterStats && Analysis.Summary.Length > 0
+            ? Analysis.Summary
+            : DropStatusText.For(batch, _singleRace);
     }
 
     private static CaptureImportResult Import(string fileName, IncomingCapture file)
@@ -156,6 +267,12 @@ public sealed class WebSession
             }
         }
     }
+
+    private static PerformanceChart EmptyPerformance() => new()
+    {
+        Available = false,
+        EmptyMessage = PerformanceChartEngine.DropMessage,
+    };
 
     /// <summary>
     /// Name, size, and last-modified ticks. The browser has no full path, so this is the stand-in

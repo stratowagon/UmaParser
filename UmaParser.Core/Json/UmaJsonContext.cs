@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using UmaParser.DataModel.ResponseData;
 using UmaParser.MasterData;
+using UmaParser.Settings;
 
 namespace UmaParser.Json;
 
@@ -18,6 +19,7 @@ namespace UmaParser.Json;
 [JsonSerializable(typeof(TeamRaceData))]
 [JsonSerializable(typeof(FallbackUmaApiResponse))]
 [JsonSerializable(typeof(MasterCacheFile))]
+[JsonSerializable(typeof(UiPreferences))]
 internal partial class UmaJsonContext : JsonSerializerContext
 {
 }
