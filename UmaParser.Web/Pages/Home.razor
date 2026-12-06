@@ -1,6 +1,10 @@
 @page "/"
+@using System.Diagnostics
+@using System.Text
+@using UmaParser.Import
 @inject WebSession Session
 @inject IJSRuntime JS
+@inject NavigationManager Nav
 
 <PageTitle>UmaParser</PageTitle>
 
@@ -20,11 +24,12 @@
 
     <div class="dropbar">
         <label class="drop">
-            <InputFile @key="_pickerKey"
-                       OnChange="OnFiles"
-                       multiple
-                       accept=".json,application/json"
-                       aria-label="Choose .json capture files" />
+            <input id="capture-files"
+                   type="file"
+                   multiple
+                   accept=".json,application/json"
+                   aria-label="Choose .json capture files"
+                   @onchange="OnFiles" />
             <span>@DropLabel</span>
         </label>
         <div class="drop-actions">
@@ -66,8 +71,10 @@
 
     private ShellTab _tab = ShellTab.Skills;
     private ColorTheme _theme = ColorTheme.Light;
+    private const int MaxFilesPerDrop = 1000;
+    private const int ReadBatchSize = 32;
+
     private bool _busy;
-    private int _pickerKey;
 
     private string ThemeLabel => _theme == ColorTheme.Dark ? "Dark" : "Light";
 
@@ -77,7 +84,9 @@
         ? _progress
         : "Drop .json captures here, or click to choose";
 
-    private string StatusLine => _busy ? _progress : Session.StatusText;
+    private string? _notice;
+
+    private string StatusLine => _busy ? _progress : (_notice ?? Session.StatusText);
 
     private string CountLabel => Session.HasLoaded ? $"{Session.LoadedCount} file(s)" : "No files";
 
@@ -107,39 +116,68 @@
         }
     }
 
-    private async Task OnFiles(InputFileChangeEventArgs e)
+    private async Task OnFiles()
     {
         if (_busy)
         {
             return;
         }
 
-        IReadOnlyList<IBrowserFile> files = e.GetMultipleFiles(maximumFileCount: 200);
-        if (files.Count == 0)
+        string moduleUrl = new Uri(new Uri(Nav.BaseUri), "js/captureFiles.js").AbsoluteUri;
+        await CaptureFileInterop.EnsureAsync(moduleUrl);
+        int count = CaptureFileInterop.BeginDrop(MaxFilesPerDrop);
+        if (count == 0)
         {
             return;
         }
 
+        if (count > MaxFilesPerDrop)
+        {
+            _notice = $"That drop has {count} files. The limit is {MaxFilesPerDrop}.";
+            return;
+        }
+
+        _notice = null;
         _busy = true;
         int added = 0;
+        int done = 0;
         bool finished = false;
+        var totalClock = Stopwatch.StartNew();
+        var readClock = new Stopwatch();
+        var stageClock = new Stopwatch();
+        var publishClock = new Stopwatch();
+        _paintTime = TimeSpan.Zero;
+        _lastPaint = 0;
+        ImportPhaseTiming.Reset();
         try
         {
-            // Read and parse every file before Skills or Tracks are built.
-            // A progress paint is allowed; the grids skip that render.
-            for (int i = 0; i < files.Count; i++)
+            // Every file is read and staged before Skills or Tracks are built.
+            // Progress paints at most every 100 ms. The grids skip those renders.
+            _progress = $"Loading 0 of {count}";
+            await PaintProgress(force: true);
+            for (int start = 0; start < count; start += ReadBatchSize)
             {
-                IBrowserFile file = files[i];
-                _progress = $"Reading {i + 1} of {files.Count}: {file.Name}";
-                await PaintProgress();
-                IncomingCapture capture = await ReadAsync(file);
+                int batch = Math.Min(ReadBatchSize, count - start);
+                readClock.Start();
+                string packed = await CaptureFileInterop.ReadSlice(start, batch, WebSession.MaxFileBytes);
+                byte[] payload = Encoding.Latin1.GetBytes(packed);
+                List<IncomingCapture> captures = CapturePayload.Decode(payload);
+                readClock.Stop();
 
-                _progress = $"Parsing {i + 1} of {files.Count}: {file.Name}";
-                await PaintProgress();
-                if (Session.Stage(capture))
+                foreach (IncomingCapture capture in captures)
                 {
-                    added++;
+                    stageClock.Start();
+                    if (Session.Stage(capture))
+                    {
+                        added++;
+                    }
+
+                    stageClock.Stop();
+                    done++;
                 }
+
+                _progress = $"Loading {done} of {count}";
+                await PaintProgress(force: done == count);
             }
 
             finished = true;
@@ -150,7 +188,9 @@
             {
                 if (added > 0 || Session.NeedsPublish)
                 {
+                    publishClock.Start();
                     Session.PublishScreens();
+                    publishClock.Stop();
                     if (_tab is ShellTab.Results or ShellTab.Analysis or ShellTab.Performance)
                     {
                         _tab = ShellTab.Skills;
@@ -163,40 +203,52 @@
             }
             finally
             {
+                totalClock.Stop();
+                LogLoad(count, added, totalClock.Elapsed, readClock.Elapsed, stageClock.Elapsed, publishClock.Elapsed, _paintTime);
                 _busy = false;
                 _progress = "";
-                _pickerKey++;
             }
         }
     }
 
-    private async Task PaintProgress()
+    private TimeSpan _paintTime;
+    private long _lastPaint;
+
+    private async Task PaintProgress(bool force)
     {
+        long now = Stopwatch.GetTimestamp();
+        if (!force && _lastPaint != 0 && Stopwatch.GetElapsedTime(_lastPaint, now).TotalMilliseconds < 100)
+        {
+            return;
+        }
+
+        _lastPaint = now;
+        long started = Stopwatch.GetTimestamp();
         StateHasChanged();
         await Task.Delay(1);
+        _paintTime += Stopwatch.GetElapsedTime(started);
     }
 
-    private static async Task<IncomingCapture> ReadAsync(IBrowserFile file)
+    private static void LogLoad(int files, int added, TimeSpan total, TimeSpan read, TimeSpan stage, TimeSpan publish, TimeSpan paint)
     {
-        if (!file.Name.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
-        {
-            return new IncomingCapture(file.Name, null, file.Size, file.LastModified, null);
-        }
-
-        try
-        {
-            await using Stream stream = file.OpenReadStream(maxAllowedSize: WebSession.MaxFileBytes);
-            using var reader = new StreamReader(stream);
-            string json = await reader.ReadToEndAsync();
-            return new IncomingCapture(file.Name, json, file.Size, file.LastModified, null);
-        }
-        catch (Exception ex)
-        {
-            return new IncomingCapture(file.Name, null, file.Size, file.LastModified, ex.Message);
-        }
+        double n = Math.Max(files, 1);
+        Console.WriteLine(
+            $"UmaParser load: files={files} added={added} total={Ms(total)} ms ({Per(total, n)}/file) " +
+            $"read={Ms(read)} ms ({Per(read, n)}/file) stage={Ms(stage)} ms ({Per(stage, n)}/file) " +
+            $"publish={Ms(publish)} ms ({Per(publish, n)}/file) paint={Ms(paint)} ms ({Per(paint, n)}/file) " +
+            $"json={Ms(ImportPhaseTiming.Json)} ms scenarioDecode={Ms(ImportPhaseTiming.ScenarioDecode)} ms " +
+            $"scenarioParse={Ms(ImportPhaseTiming.ScenarioParse)} ms");
     }
 
-    private void Clear() => Session.Clear();
+    private static string Ms(TimeSpan time) => time.TotalMilliseconds.ToString("0");
+
+    private static string Per(TimeSpan time, double files) => (time.TotalMilliseconds / files).ToString("0.0");
+
+    private void Clear()
+    {
+        _notice = null;
+        Session.Clear();
+    }
 
     private void SelectSkills(int index) => Session.SelectSkills(index);
 

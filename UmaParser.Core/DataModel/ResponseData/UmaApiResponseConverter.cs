@@ -1,5 +1,7 @@
-﻿using System.Text.Json;
+﻿using System.Diagnostics;
+using System.Text.Json;
 using System.Text.Json.Serialization;
+using UmaParser.Import;
 using UmaParser.Json;
 using UmaParser.ObjectModel;
 
@@ -26,13 +28,13 @@ namespace UmaParser.DataModel.ResponseData
                 payload = dataElement;
             }
 
-            // Now run your existing polymorphic detection on the normalized payload
-            string payloadJson = payload.GetRawText();
-
-            // Check for known types using your existing detection logic
+            // Deserialize the element in place. GetRawText would copy the race_scenario blobs
+            // into a second string before the serializer reads them again.
             if (IsTeamTrialResponse(payload))
             {
-                TeamRaceData? teamData = JsonSerializer.Deserialize(payloadJson, UmaJsonContext.Default.TeamRaceData);
+                long started = Stopwatch.GetTimestamp();
+                TeamRaceData? teamData = JsonSerializer.Deserialize(payload, UmaJsonContext.Default.TeamRaceData);
+                ImportPhaseTiming.AddJson(Stopwatch.GetElapsedTime(started));
                 if (teamData != null)
                 {
                     return new TeamTrialResult(teamData);
@@ -40,7 +42,10 @@ namespace UmaParser.DataModel.ResponseData
             }
 
             // Fallback for unknown response types.
-            return JsonSerializer.Deserialize(payloadJson, UmaJsonContext.Default.FallbackUmaApiResponse);
+            long fallbackStarted = Stopwatch.GetTimestamp();
+            FallbackUmaApiResponse? fallback = JsonSerializer.Deserialize(payload, UmaJsonContext.Default.FallbackUmaApiResponse);
+            ImportPhaseTiming.AddJson(Stopwatch.GetElapsedTime(fallbackStarted));
+            return fallback;
         }
 
         private static bool IsTeamTrialResponse(JsonElement element)

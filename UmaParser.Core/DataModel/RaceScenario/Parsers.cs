@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Text;
+using UmaParser.Import;
 using static UmaParser.DataModel.RaceScenario.RaceScenarioData;
 
 namespace UmaParser.DataModel.RaceScenario
@@ -89,8 +91,14 @@ namespace UmaParser.DataModel.RaceScenario
 
         public static RaceScenarioData Parse(string base64Gzip)
         {
-            var raw = Decode(base64Gzip);
-            return Parse(raw);
+            long started = Stopwatch.GetTimestamp();
+            byte[] raw = Decode(base64Gzip);
+            long decoded = Stopwatch.GetTimestamp();
+            RaceScenarioData data = Parse(raw);
+            long parsed = Stopwatch.GetTimestamp();
+            ImportPhaseTiming.AddScenarioDecode(Stopwatch.GetElapsedTime(started, decoded));
+            ImportPhaseTiming.AddScenarioParse(Stopwatch.GetElapsedTime(decoded, parsed));
+            return data;
         }
 
         private static RaceSimulateFrameData ReadFrame(BinaryReader br, int horseNum)

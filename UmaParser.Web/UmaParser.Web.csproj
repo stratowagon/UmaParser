@@ -6,6 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>UmaParser</RootNamespace>
     <AssemblyName>UmaParser.Web</AssemblyName>
+    <!-- JSImport for the bulk file read. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!--
       Capture JSON uses UmaJsonContext. Reflection stays available because Blazor's
       JS interop serializes object[] when it attaches the root component. Turning
