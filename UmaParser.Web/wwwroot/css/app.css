@@ -407,8 +407,15 @@ button.on {
 
 .summary {
     margin: 0;
-    flex: 1;
     min-width: 12rem;
+}
+
+.panel-head .summary {
+    flex: 1;
+}
+
+.perf .summary {
+    flex: none;
 }
 
 .hint {
