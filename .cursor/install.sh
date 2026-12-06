@@ -48,3 +48,9 @@ if [[ "$(dotnet_major || true)" != "8" ]]; then
 fi
 
 dotnet restore UmaParser.sln
+
+# Release publish of UmaParser.Web compiles WebAssembly AOT and needs this workload.
+if ! dotnet workload list | grep -q wasm-tools; then
+  echo "Installing wasm-tools workload"
+  sudo dotnet workload install wasm-tools
+fi

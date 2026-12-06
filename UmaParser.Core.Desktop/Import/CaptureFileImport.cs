@@ -1,9 +1,9 @@
 namespace UmaParser.Import;
 
 /// <summary>
-/// Path-based capture import for a desktop shell. Reads the file, then calls
-/// <see cref="CaptureImportService.TryImport"/>. A browser host passes the JSON text
-/// to <see cref="CaptureImportService.TryImport"/> and does not use this type.
+/// Path-based capture import for a desktop shell. Reads the file bytes, then calls
+/// <see cref="CaptureImportService.TryImport(string, byte[])"/>. A browser host passes
+/// those bytes itself and does not use this type.
 /// </summary>
 public static class CaptureFileImport
 {
@@ -17,7 +17,7 @@ public static class CaptureFileImport
         {
             CaptureImportResult result = extension.ToLowerInvariant() switch
             {
-                ".json" => CaptureImportService.TryImport(fileName, jsonText: File.ReadAllText(filePath)),
+                ".json" => CaptureImportService.TryImport(fileName, File.ReadAllBytes(filePath)),
                 _ => UnsupportedExtension(fileName, extension),
             };
 

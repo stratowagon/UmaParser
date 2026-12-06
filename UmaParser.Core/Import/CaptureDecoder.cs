@@ -1,4 +1,5 @@
-﻿using System.Text.Encodings.Web;
+﻿using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 
 namespace UmaParser.Import;
@@ -9,6 +10,13 @@ namespace UmaParser.Import;
 /// </summary>
 public static class CaptureDecoder
 {
+    private static readonly JsonWriterOptions WriterOptions = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        Indented = false,
+        MaxDepth = 64,
+    };
+
     /// <summary>
     /// Detects capture dumps that use .NET backing-field serialized names (e.g. from certain race export tools)
     /// and rewrites property names of the form "&lt;Name&gt;k__BackingField" to the clean "Name".
@@ -24,12 +32,17 @@ public static class CaptureDecoder
         try
         {
             using var doc = JsonDocument.Parse(rawJson);
-            var cleaned = CleanElement(doc.RootElement);
-            return JsonSerializer.Serialize(cleaned, new JsonSerializerOptions
+            object? cleaned = CleanElement(doc.RootElement);
+            // Dictionary<string, object> is not a source-generated contract. This writer keeps the
+            // same rules the reflection serializer used here: no indent, relaxed escaping, int64
+            // when the number fits, otherwise double, and a max depth of 64.
+            using var buffer = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(buffer, WriterOptions))
             {
-                WriteIndented = false,
-                Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-            });
+                WriteValue(writer, cleaned);
+            }
+
+            return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
         }
         catch
         {
@@ -75,6 +88,49 @@ public static class CaptureDecoder
             case JsonValueKind.Null:
             default:
                 return null;
+        }
+    }
+
+    private static void WriteValue(Utf8JsonWriter writer, object? value)
+    {
+        switch (value)
+        {
+            case null:
+                writer.WriteNullValue();
+                break;
+            case string text:
+                writer.WriteStringValue(text);
+                break;
+            case bool flag:
+                writer.WriteBooleanValue(flag);
+                break;
+            case long integer:
+                writer.WriteNumberValue(integer);
+                break;
+            case double number:
+                writer.WriteNumberValue(number);
+                break;
+            case Dictionary<string, object?> obj:
+                writer.WriteStartObject();
+                foreach (KeyValuePair<string, object?> property in obj)
+                {
+                    writer.WritePropertyName(property.Key);
+                    WriteValue(writer, property.Value);
+                }
+
+                writer.WriteEndObject();
+                break;
+            case List<object?> list:
+                writer.WriteStartArray();
+                foreach (object? item in list)
+                {
+                    WriteValue(writer, item);
+                }
+
+                writer.WriteEndArray();
+                break;
+            default:
+                throw new NotSupportedException(value.GetType().FullName);
         }
     }
 

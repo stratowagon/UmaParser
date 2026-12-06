@@ -1,13 +1,17 @@
-﻿using System.Text.Json;
+﻿using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+using UmaParser.DataModel.RaceScenario;
 using UmaParser.DataModel.ResponseData;
+using UmaParser.Json;
 using UmaParser.ObjectModel;
 
 namespace UmaParser.Import;
 
 /// <summary>
-/// Imports capture JSON from text already in memory. A desktop shell reads the file first
+/// Imports capture JSON already in memory. A desktop shell reads the file first
 /// (<c>CaptureFileImport.TryImportPath</c> in UmaParser.Core.Desktop). A browser host passes
-/// the file name and the JSON text.
+/// the file name and the UTF-8 bytes.
 /// </summary>
 public static class CaptureImportService
 {
@@ -20,13 +24,53 @@ public static class CaptureImportService
             return Failed(fileName, ImportStatus.EmptyContent, "No JSON content provided.");
         }
 
-        string json = jsonText;
+        return TryImportUtf8(fileName, Encoding.UTF8.GetBytes(jsonText), jsonText);
+    }
 
-        // First, try the normal Uma API response path (covers Team Trials and headered captures).
+    /// <summary>
+    /// Imports UTF-8 capture bytes. Team Trials are bound from this span, so the caller
+    /// does not have to allocate a string for the whole file.
+    /// </summary>
+    public static CaptureImportResult TryImport(string fileName, byte[] utf8Json) =>
+        TryImportUtf8(fileName, utf8Json, jsonText: null);
+
+    private static CaptureImportResult TryImportUtf8(string fileName, ReadOnlySpan<byte> utf8Json, string? jsonText)
+    {
+        if (utf8Json.IsEmpty || IsUtf8Whitespace(utf8Json))
+        {
+            return Failed(fileName, ImportStatus.EmptyContent, "No JSON content provided.");
+        }
+
+        if (RootLooksLikeTeamTrial(utf8Json))
+        {
+            try
+            {
+                ScenarioDecodeCache.Begin();
+                ImportPhaseTiming.ScenarioMark scenarioBefore = ImportPhaseTiming.MarkScenario();
+                long started = Stopwatch.GetTimestamp();
+                TeamRaceData? team = JsonSerializer.Deserialize(utf8Json, UmaJsonContext.Default.TeamRaceData);
+                ImportPhaseTiming.AddJsonBind(Stopwatch.GetElapsedTime(started) - ImportPhaseTiming.ScenarioSince(scenarioBefore));
+                if (team != null && team.RaceResultArray.Count > 0)
+                {
+                    return Success(fileName, new TeamTrialResult(team));
+                }
+
+                ScenarioDecodeCache.Clear();
+            }
+            catch (Exception ex)
+            {
+                ScenarioDecodeCache.Clear();
+                return Failed(fileName, ImportStatus.InvalidFormat, ex.Message);
+            }
+        }
+
+        string json = jsonText ?? Encoding.UTF8.GetString(utf8Json);
+
+        // Headered responses and anything that is not a root Team Trials payload.
         UmaApiResponse? response;
         try
         {
-            response = JsonSerializer.Deserialize<UmaApiResponse>(json, UmaCaptureJson.Options);
+            response = JsonSerializer.Deserialize(json, UmaJsonContext.Default.UmaApiResponse);
         }
         catch (Exception ex)
         {
@@ -35,14 +79,7 @@ public static class CaptureImportService
 
         if (response != null && response is not FallbackUmaApiResponse)
         {
-            string typeName = response.GetType().Name;
-            return new CaptureImportResult
-            {
-                FileName = fileName,
-                Status = ImportStatus.Success,
-                Response = response,
-                ResponseTypeName = typeName,
-            };
+            return Success(fileName, response);
         }
 
         // Not a recognized Uma API / Team Trials shape. Check for single-race capture dumps
@@ -166,6 +203,35 @@ public static class CaptureImportService
             }
         }
         return false;
+    }
+
+    private static CaptureImportResult Success(string fileName, UmaApiResponse response) =>
+        new()
+        {
+            FileName = fileName,
+            Status = ImportStatus.Success,
+            Response = response,
+            ResponseTypeName = response.GetType().Name,
+        };
+
+    private static bool RootLooksLikeTeamTrial(ReadOnlySpan<byte> utf8)
+    {
+        ReadOnlySpan<byte> marker = "\"race_start_params_array\""u8;
+        int limit = Math.Min(utf8.Length, 8192);
+        return utf8.Slice(0, limit).IndexOf(marker) >= 0;
+    }
+
+    private static bool IsUtf8Whitespace(ReadOnlySpan<byte> utf8)
+    {
+        foreach (byte value in utf8)
+        {
+            if (value is not ((byte)' ' or (byte)'\n' or (byte)'\r' or (byte)'\t'))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static CaptureImportResult Failed(string fileName, ImportStatus status, string? message) =>

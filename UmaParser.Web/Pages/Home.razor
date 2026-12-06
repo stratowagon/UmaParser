@@ -1,0 +1,296 @@
+@page "/"
+@using System.Buffers
+@using System.Diagnostics
+@using UmaParser.Import
+@inject WebSession Session
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+<PageTitle>UmaParser</PageTitle>
+
+<div class="shell">
+    <header class="top">
+        <h1>UmaParser</h1>
+        <button type="button" class="theme" title="Switch color theme" @onclick="ToggleTheme">@ThemeLabel</button>
+    </header>
+
+    <nav class="tabs" aria-label="Screens">
+        <button type="button" class="@TabClass(ShellTab.Results)" aria-selected="@Selected(ShellTab.Results)" @onclick="() => _tab = ShellTab.Results">Results</button>
+        <button type="button" class="@TabClass(ShellTab.Analysis)" aria-selected="@Selected(ShellTab.Analysis)" @onclick="() => _tab = ShellTab.Analysis">Team Analysis</button>
+        <button type="button" class="@TabClass(ShellTab.Performance)" aria-selected="@Selected(ShellTab.Performance)" @onclick="() => _tab = ShellTab.Performance">Performance</button>
+        <button type="button" class="@TabClass(ShellTab.Skills)" aria-selected="@Selected(ShellTab.Skills)" @onclick="() => _tab = ShellTab.Skills">Skills</button>
+        <button type="button" class="@TabClass(ShellTab.Tracks)" aria-selected="@Selected(ShellTab.Tracks)" @onclick="() => _tab = ShellTab.Tracks">Tracks</button>
+    </nav>
+
+    <div class="dropbar">
+        <label class="drop">
+            <input id="capture-files"
+                   type="file"
+                   multiple
+                   accept=".json,application/json"
+                   aria-label="Choose .json capture files"
+                   @onchange="OnFiles" />
+            <span>@DropLabel</span>
+        </label>
+        <div class="drop-actions">
+            <span class="count">@CountLabel</span>
+            <button type="button" @onclick="Clear" disabled="@(!Session.HasLoaded || _busy)">Clear</button>
+        </div>
+    </div>
+
+    <main class="main">
+        @if (_tab == ShellTab.Skills)
+        {
+            <SkillsPanel Screen="Session.Skills" HasLoaded="Session.HasLoaded" Theme="_theme" OnSelect="SelectSkills" />
+        }
+        else if (_tab == ShellTab.Tracks)
+        {
+            <TracksPanel Screen="Session.Tracks" HasLoaded="Session.HasLoaded" Theme="_theme" OnSelect="SelectTracks" />
+        }
+        else
+        {
+            <PlaceholderTab Title="@PlaceholderTitle" />
+        }
+    </main>
+
+    <footer class="status" role="status">
+        <span>@StatusLine</span>
+        <span>@Session.MasterStatus</span>
+    </footer>
+</div>
+
+@code {
+    private enum ShellTab
+    {
+        Results,
+        Analysis,
+        Performance,
+        Skills,
+        Tracks,
+    }
+
+    private ShellTab _tab = ShellTab.Skills;
+    private ColorTheme _theme = ColorTheme.Light;
+    private const int MaxFilesPerDrop = 1000;
+    private const int ReadBatchSize = 32;
+
+    private bool _busy;
+
+    private string ThemeLabel => _theme == ColorTheme.Dark ? "Dark" : "Light";
+
+    private string _progress = "";
+
+    private string DropLabel => _busy
+        ? _progress
+        : "Drop .json captures here, or click to choose";
+
+    private string? _notice;
+
+    private string StatusLine => _busy ? _progress : (_notice ?? Session.StatusText);
+
+    private string CountLabel => Session.HasLoaded ? $"{Session.LoadedCount} file(s)" : "No files";
+
+    private string PlaceholderTitle => _tab switch
+    {
+        ShellTab.Results => "Results",
+        ShellTab.Analysis => "Team Analysis",
+        ShellTab.Performance => "Performance",
+        _ => "",
+    };
+
+    protected override void OnInitialized()
+    {
+        if (JS is IJSInProcessRuntime js)
+        {
+            string mode = js.Invoke<string>("umaTheme.get");
+            _theme = mode == "dark" ? ColorTheme.Dark : ColorTheme.Light;
+        }
+    }
+
+    private void ToggleTheme()
+    {
+        _theme = _theme == ColorTheme.Dark ? ColorTheme.Light : ColorTheme.Dark;
+        if (JS is IJSInProcessRuntime js)
+        {
+            js.InvokeVoid("umaTheme.set", _theme == ColorTheme.Dark ? "dark" : "light");
+        }
+    }
+
+    private async Task OnFiles()
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        string moduleUrl = new Uri(new Uri(Nav.BaseUri), "js/captureFiles.js").AbsoluteUri;
+        await CaptureFileInterop.EnsureAsync(moduleUrl);
+        int count = CaptureFileInterop.BeginDrop(MaxFilesPerDrop);
+        if (count == 0)
+        {
+            return;
+        }
+
+        if (count > MaxFilesPerDrop)
+        {
+            _notice = $"That drop has {count} files. The limit is {MaxFilesPerDrop}.";
+            return;
+        }
+
+        _notice = null;
+        _busy = true;
+        int added = 0;
+        int done = 0;
+        bool finished = false;
+        var totalClock = Stopwatch.StartNew();
+        var readClock = new Stopwatch();
+        var stageClock = new Stopwatch();
+        var publishClock = new Stopwatch();
+        _paintTime = TimeSpan.Zero;
+        _lastPaint = 0;
+        ImportPhaseTiming.Reset();
+        try
+        {
+            // Every file is read and staged before Skills or Tracks are built.
+            // Progress paints at most every 100 ms. The grids skip those renders.
+            _progress = $"Loading 0 of {count}";
+            await PaintProgress(force: true);
+            int firstBatch = Math.Min(ReadBatchSize, count);
+            Task<int>? incoming = CaptureFileInterop.PrepareSlice(0, firstBatch, WebSession.MaxFileBytes);
+            for (int start = 0; start < count;)
+            {
+                int batch = Math.Min(ReadBatchSize, count - start);
+                readClock.Start();
+                int length = await incoming!;
+                byte[] rented = ArrayPool<byte>.Shared.Rent(Math.Max(length, 1));
+                List<IncomingCapture> captures;
+                try
+                {
+                    if (length > 0)
+                    {
+                        CaptureFileInterop.CopySlice(rented.AsSpan(0, length));
+                    }
+
+                    int next = start + batch;
+                    incoming = next < count
+                        ? CaptureFileInterop.PrepareSlice(next, Math.Min(ReadBatchSize, count - next), WebSession.MaxFileBytes)
+                        : null;
+                    captures = length == 0
+                        ? new List<IncomingCapture>()
+                        : CapturePayload.Decode(rented.AsSpan(0, length));
+                }
+                finally
+                {
+                    ArrayPool<byte>.Shared.Return(rented);
+                }
+
+                readClock.Stop();
+
+                // Stage while the browser reads the next batch.
+                foreach (IncomingCapture capture in captures)
+                {
+                    stageClock.Start();
+                    if (Session.Stage(capture))
+                    {
+                        added++;
+                    }
+
+                    stageClock.Stop();
+                    done++;
+                }
+
+                start += batch;
+                _progress = $"Loading {done} of {count}";
+                await PaintProgress(force: done == count);
+            }
+
+            finished = true;
+        }
+        finally
+        {
+            try
+            {
+                if (added > 0 || Session.NeedsPublish)
+                {
+                    publishClock.Start();
+                    Session.PublishScreens();
+                    publishClock.Stop();
+                    if (_tab is ShellTab.Results or ShellTab.Analysis or ShellTab.Performance)
+                    {
+                        _tab = ShellTab.Skills;
+                    }
+                }
+                else if (finished)
+                {
+                    Session.NoteAlreadyLoaded();
+                }
+            }
+            finally
+            {
+                totalClock.Stop();
+                LogLoad(count, added, totalClock.Elapsed, readClock.Elapsed, stageClock.Elapsed, publishClock.Elapsed, _paintTime);
+                _busy = false;
+                _progress = "";
+            }
+        }
+    }
+
+    private TimeSpan _paintTime;
+    private long _lastPaint;
+
+    private async Task PaintProgress(bool force)
+    {
+        long now = Stopwatch.GetTimestamp();
+        if (!force && _lastPaint != 0 && Stopwatch.GetElapsedTime(_lastPaint, now).TotalMilliseconds < 100)
+        {
+            return;
+        }
+
+        _lastPaint = now;
+        long started = Stopwatch.GetTimestamp();
+        StateHasChanged();
+        await Task.Delay(1);
+        _paintTime += Stopwatch.GetElapsedTime(started);
+    }
+
+    private static void LogLoad(int files, int added, TimeSpan total, TimeSpan read, TimeSpan stage, TimeSpan publish, TimeSpan paint)
+    {
+        double n = Math.Max(files, 1);
+        Console.WriteLine(
+            $"UmaParser load: files={files} added={added} total={Ms(total)} ms ({Per(total, n)}/file) " +
+            $"read={Ms(read)} ms ({Per(read, n)}/file) stage={Ms(stage)} ms ({Per(stage, n)}/file) " +
+            $"publish={Ms(publish)} ms ({Per(publish, n)}/file) paint={Ms(paint)} ms ({Per(paint, n)}/file) " +
+            $"json={Ms(ImportPhaseTiming.Json)} ms (scan={Ms(ImportPhaseTiming.JsonScan)} bind={Ms(ImportPhaseTiming.JsonBind)}) " +
+            $"scenarioDecode={Ms(ImportPhaseTiming.ScenarioDecode)} ms scenarioParse={Ms(ImportPhaseTiming.ScenarioParse)} ms " +
+            $"model={Ms(ImportPhaseTiming.Model)} ms bookkeeping={Ms(ImportPhaseTiming.Bookkeeping)} ms other={Ms(Other(stage))}");
+    }
+
+    private static TimeSpan Other(TimeSpan stage)
+    {
+        TimeSpan accounted = ImportPhaseTiming.Json
+            + ImportPhaseTiming.ScenarioDecode
+            + ImportPhaseTiming.ScenarioParse
+            + ImportPhaseTiming.Model
+            + ImportPhaseTiming.Bookkeeping;
+        TimeSpan other = stage - accounted;
+        return other > TimeSpan.Zero ? other : TimeSpan.Zero;
+    }
+
+    private static string Ms(TimeSpan time) => time.TotalMilliseconds.ToString("0");
+
+    private static string Per(TimeSpan time, double files) => (time.TotalMilliseconds / files).ToString("0.0");
+
+    private void Clear()
+    {
+        _notice = null;
+        Session.Clear();
+    }
+
+    private void SelectSkills(int index) => Session.SelectSkills(index);
+
+    private void SelectTracks(int index) => Session.SelectTracks(index);
+
+    private string TabClass(ShellTab tab) => _tab == tab ? "tab active" : "tab";
+
+    private bool Selected(ShellTab tab) => _tab == tab;
+}

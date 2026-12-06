@@ -2,6 +2,7 @@
 using UmaParser.Analysis;
 using UmaParser.DataModel.RaceScenario;
 using UmaParser.DataModel.ResponseData;
+using UmaParser.Import;
 using UmaParser.MasterData;
 
 namespace UmaParser.ObjectModel
@@ -19,16 +20,19 @@ namespace UmaParser.ObjectModel
 
         public TeamTrialResult(TeamRaceData data)
         {
+            long started = Stopwatch.GetTimestamp();
+            ImportPhaseTiming.ScenarioMark scenarioBefore = ImportPhaseTiming.MarkScenario();
             Data = data;
-            foreach (var race in Data.RaceResultArray)
+            if (!ScenarioDecodeCache.TryTake(Data.RaceResultArray.Count, SimulationData))
             {
-                var raceData = RaceScenarioParser.Parse(race.RaceScenario);
-                SimulationData.Add(raceData);
-#if DEBUG
-                // Uncomment for exploring race data (very verbose)
-                //Debug.Print(raceData.GetSummary());
-#endif
+                foreach (var race in Data.RaceResultArray)
+                {
+                    SimulationData.Add(RaceScenarioParser.Parse(race.RaceScenario));
+                }
             }
+
+            TimeSpan scenario = ImportPhaseTiming.ScenarioSince(scenarioBefore);
+            ImportPhaseTiming.AddModel(Stopwatch.GetElapsedTime(started) - scenario);
         }
 
         //*************************************************

@@ -1,4 +1,5 @@
 ﻿using System.Text.Json.Serialization;
+using UmaParser.Json;
 
 namespace UmaParser.DataModel.ResponseData
 {
@@ -11,6 +12,7 @@ namespace UmaParser.DataModel.ResponseData
         public DataHeaders DataHeaders { get; set; } = new();
 
         [JsonPropertyName("data")]
+        [JsonConverter(typeof(JsonElementBoxConverter))]
         public object? Data { get; set; }
     }
 

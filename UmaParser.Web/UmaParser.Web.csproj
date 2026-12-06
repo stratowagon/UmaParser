@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>UmaParser</RootNamespace>
+    <AssemblyName>UmaParser.Web</AssemblyName>
+    <!-- JSImport for the bulk file read. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!--
+      Capture JSON uses UmaJsonContext. Reflection stays available because Blazor's
+      JS interop serializes object[] when it attaches the root component. Turning
+      JsonSerializerIsReflectionEnabledByDefault off makes that call throw after trimming.
+    -->
+  </PropertyGroup>
+
+  <!-- Debug `dotnet run` stays on the interpreter. Release publish compiles to WebAssembly AOT. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RunAOTCompilation>true</RunAOTCompilation>
+  </PropertyGroup>
+
+  <!-- The two packages below are the Blazor WebAssembly host from the SDK template. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="8.0.33" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="8.0.33" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\UmaParser.Core\UmaParser.Core.csproj" />
+  </ItemGroup>
+
+  <!-- GitHub Pages skips paths that start with "_" unless this file is at the site root. -->
+  <Target Name="WriteNoJekyll" AfterTargets="Publish">
+    <MakeDir Directories="$(PublishDir)wwwroot" />
+    <WriteLinesToFile File="$(PublishDir)wwwroot/.nojekyll" Lines="" Overwrite="true" />
+  </Target>
+
+</Project>
