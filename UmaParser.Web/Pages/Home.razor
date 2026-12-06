@@ -43,6 +43,10 @@
         {
             <ResultsPanel Screen="Session.Results" Theme="_theme" />
         }
+        else if (_tab == ShellTab.Analysis)
+        {
+            <AnalysisPanel Screen="Session.Analysis" HasLoaded="Session.HasLoaded" Theme="_theme" />
+        }
         else if (_tab == ShellTab.Skills)
         {
             <SkillsPanel Screen="Session.Skills" HasLoaded="Session.HasLoaded" Theme="_theme" OnSelect="SelectSkills" />
@@ -94,12 +98,7 @@
 
     private string CountLabel => Session.HasLoaded ? $"{Session.LoadedCount} file(s)" : "No files";
 
-    private string PlaceholderTitle => _tab switch
-    {
-        ShellTab.Analysis => "Team Analysis",
-        ShellTab.Performance => "Performance",
-        _ => "",
-    };
+    private string PlaceholderTitle => _tab == ShellTab.Performance ? "Performance" : "";
 
     protected override void OnInitialized()
     {
@@ -224,9 +223,9 @@
                     publishClock.Stop();
                     _tab = Session.BatchKind switch
                     {
+                        TeamTrialBatchKind.RosterStats => ShellTab.Analysis,
                         TeamTrialBatchKind.RosterMismatch => ShellTab.Results,
                         TeamTrialBatchKind.MixedOrNonTT => ShellTab.Skills,
-                        TeamTrialBatchKind.RosterStats when _tab is ShellTab.Analysis or ShellTab.Performance => ShellTab.Skills,
                         _ => _tab,
                     };
                 }

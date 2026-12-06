@@ -33,6 +33,39 @@ public sealed class AnalysisGridRow
     public CellBand RetrainBand { get; init; }
     public CellBand AceDeltaBand { get; init; }
 
+    /// <summary>Cell text for one visible column. The same strings the WPF grid binds.</summary>
+    public string TextFor(string columnId) => columnId switch
+    {
+        GridColumnIds.Analysis.Uma => Uma,
+        GridColumnIds.Analysis.Style => Style,
+        GridColumnIds.Analysis.Avg => Avg,
+        GridColumnIds.Analysis.Skills => Skills,
+        GridColumnIds.Analysis.SkillCv => SkillCv,
+        GridColumnIds.Analysis.SkillRatio => SkillRatio,
+        GridColumnIds.Analysis.Other => Other,
+        GridColumnIds.Analysis.OtherCv => OtherCv,
+        GridColumnIds.Analysis.AvgPlace => AvgPlace,
+        GridColumnIds.Analysis.Trimmed => Trimmed,
+        GridColumnIds.Analysis.Cv => Cv,
+        GridColumnIds.Analysis.AdjCv => AdjCv,
+        GridColumnIds.Analysis.Gap => Gap,
+        GridColumnIds.Analysis.Ceiling => Ceiling,
+        GridColumnIds.Analysis.Floor => Floor,
+        GridColumnIds.Analysis.Spread => Spread,
+        GridColumnIds.Analysis.Retrain => Retrain,
+        GridColumnIds.Analysis.AceDelta => AceDelta,
+        _ => "",
+    };
+
+    /// <summary>Style overlap, retrain, and ace delta are the only shaded analysis cells.</summary>
+    public CellBand BandFor(string columnId) => columnId switch
+    {
+        GridColumnIds.Analysis.Style => StyleBand,
+        GridColumnIds.Analysis.Retrain => RetrainBand,
+        GridColumnIds.Analysis.AceDelta => AceDeltaBand,
+        _ => CellBand.None,
+    };
+
     public static AnalysisGridRow From(UmaAnalysisReport report, UmaAnalysisRow row, int rowIndex)
     {
         return new AnalysisGridRow

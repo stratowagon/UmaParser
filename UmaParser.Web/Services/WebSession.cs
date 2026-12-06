@@ -33,6 +33,8 @@ public sealed class WebSession
 
     public ResultsScreen Results { get; private set; } = ResultsScreen.Empty;
 
+    public AnalysisScreen Analysis { get; private set; } = AnalysisScreen.Blank;
+
     public SkillsScreen Skills { get; private set; } = SkillsScreen.Empty;
 
     public TracksScreen Tracks { get; private set; } = TracksScreen.Empty;
@@ -103,6 +105,7 @@ public sealed class WebSession
         _known.Clear();
         _names.Clear();
         Results = ResultsScreen.Empty;
+        Analysis = AnalysisScreen.Blank;
         Skills = SkillsScreen.Empty;
         Tracks = TracksScreen.Empty;
         BatchKind = TeamTrialBatchKind.Empty;
@@ -125,9 +128,12 @@ public sealed class WebSession
         BatchKind = batch.Kind;
         var preferences = new GridColumnGridPreferences();
         Results = ResultsScreen.Load(batch, Theme);
+        Analysis = AnalysisScreen.Load(batch, preferences);
         Skills = SkillsScreen.Load(batch, preferences, singleRaceLoad);
         Tracks = TracksScreen.Load(batch, preferences, singleRaceLoad);
-        StatusText = DropStatusText.For(batch, singleRaceLoad);
+        StatusText = batch.Kind == TeamTrialBatchKind.RosterStats && Analysis.Summary.Length > 0
+            ? Analysis.Summary
+            : DropStatusText.For(batch, singleRaceLoad);
     }
 
     private static CaptureImportResult Import(string fileName, IncomingCapture file)

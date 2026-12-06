@@ -1,0 +1,92 @@
+@if (!HasLoaded)
+{
+    <p class="hint">Drop one or more .json capture files onto this window.</p>
+}
+else if (!Screen.ShowGrid)
+{
+    <p class="hint empty-note">@Screen.EmptyMessage</p>
+}
+else
+{
+    <div class="grid-wrap">
+        <table class="analysis">
+            <thead>
+                <tr>
+                    @foreach (var column in Screen.Columns)
+                    {
+                        <th scope="col" class="@NumClass(column.Id)" title="@column.Tooltip">@column.Header</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (AnalysisGridRow row in Screen.Rows)
+                {
+                    <tr class="@(row.IsTeamBoundary ? "boundary" : null)">
+                        @foreach (var column in Screen.Columns)
+                        {
+                            <td class="@CellClass(row, column.Id)" style="@BandStyle.For(row.BandFor(column.Id), Theme)">@row.TextFor(column.Id)</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public AnalysisScreen Screen { get; set; } = AnalysisScreen.Blank;
+
+    [Parameter]
+    public bool HasLoaded { get; set; }
+
+    [Parameter]
+    public ColorTheme Theme { get; set; }
+
+    private bool _render = true;
+    private bool _seen;
+    private AnalysisScreen? _shown;
+    private bool _shownLoaded;
+    private ColorTheme _shownTheme;
+
+    protected override void OnParametersSet()
+    {
+        _render = !_seen
+            || !ReferenceEquals(_shown, Screen)
+            || _shownLoaded != HasLoaded
+            || _shownTheme != Theme;
+    }
+
+    protected override bool ShouldRender() => _render;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (_render)
+        {
+            _seen = true;
+            _shown = Screen;
+            _shownLoaded = HasLoaded;
+            _shownTheme = Theme;
+        }
+    }
+
+    private static string? NumClass(string id) =>
+        id is GridColumnIds.Analysis.Uma or GridColumnIds.Analysis.Style ? null : "num";
+
+    private static string CellClass(AnalysisGridRow row, string id)
+    {
+        bool ace = row.IsAce && id == GridColumnIds.Analysis.Uma;
+        bool numeric = NumClass(id) != null;
+        if (ace && numeric)
+        {
+            return "num ace";
+        }
+
+        if (ace)
+        {
+            return "ace";
+        }
+
+        return numeric ? "num" : "";
+    }
+}
