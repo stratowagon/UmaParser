@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using UmaParser.Analysis;
 using UmaParser.Import;
 using UmaParser.Presentation;
 using UmaParser.Settings;
@@ -16,6 +17,9 @@ public sealed class WebSession
     private readonly List<CaptureImportResult> _imports = new();
     private readonly HashSet<string> _known = new(StringComparer.Ordinal);
     private readonly HashSet<string> _names = new(StringComparer.OrdinalIgnoreCase);
+    private PerformanceChart _performanceBase = EmptyPerformance();
+    private PerformanceSortKey _performanceSort = PerformanceSortKey.Average;
+    private bool _performanceAscending = true;
 
     public WebSession(string masterStatus)
     {
@@ -34,6 +38,12 @@ public sealed class WebSession
     public ResultsScreen Results { get; private set; } = ResultsScreen.Empty;
 
     public AnalysisScreen Analysis { get; private set; } = AnalysisScreen.Blank;
+
+    public PerformanceChart Performance { get; private set; } = EmptyPerformance();
+
+    public PerformanceSortKey PerformanceSort => _performanceSort;
+
+    public bool PerformanceSortAscending => _performanceAscending;
 
     public SkillsScreen Skills { get; private set; } = SkillsScreen.Empty;
 
@@ -106,6 +116,8 @@ public sealed class WebSession
         _names.Clear();
         Results = ResultsScreen.Empty;
         Analysis = AnalysisScreen.Blank;
+        _performanceBase = EmptyPerformance();
+        Performance = _performanceBase;
         Skills = SkillsScreen.Empty;
         Tracks = TracksScreen.Empty;
         BatchKind = TeamTrialBatchKind.Empty;
@@ -113,6 +125,28 @@ public sealed class WebSession
         LoadedCount = 0;
         HasLoaded = false;
         NeedsPublish = false;
+    }
+
+    public void SetPerformanceSort(PerformanceSortKey key)
+    {
+        if (_performanceSort == key)
+        {
+            return;
+        }
+
+        _performanceSort = key;
+        Performance = _performanceBase.Sorted(_performanceSort, _performanceAscending);
+    }
+
+    public void SetPerformanceAscending(bool ascending)
+    {
+        if (_performanceAscending == ascending)
+        {
+            return;
+        }
+
+        _performanceAscending = ascending;
+        Performance = _performanceBase.Sorted(_performanceSort, _performanceAscending);
     }
 
     public void SelectSkills(int index) => Skills = Skills.Select(index);
@@ -129,6 +163,8 @@ public sealed class WebSession
         var preferences = new GridColumnGridPreferences();
         Results = ResultsScreen.Load(batch, Theme);
         Analysis = AnalysisScreen.Load(batch, preferences);
+        _performanceBase = PerformanceChartEngine.Build(batch, PerformanceSampleThresholds.Default);
+        Performance = _performanceBase.Sorted(_performanceSort, _performanceAscending);
         Skills = SkillsScreen.Load(batch, preferences, singleRaceLoad);
         Tracks = TracksScreen.Load(batch, preferences, singleRaceLoad);
         StatusText = batch.Kind == TeamTrialBatchKind.RosterStats && Analysis.Summary.Length > 0
@@ -193,6 +229,12 @@ public sealed class WebSession
     /// Name, size, and last-modified ticks. The browser has no full path, so this is the stand-in
     /// for the desktop rule that the same path is kept once.
     /// </summary>
+    private static PerformanceChart EmptyPerformance() => new()
+    {
+        Available = false,
+        EmptyMessage = PerformanceChartEngine.DropMessage,
+    };
+
     private static string Key(IncomingCapture file) =>
         $"{file.FileName.Trim().ToUpperInvariant()}|{file.Size}|{file.LastModified.UtcDateTime.Ticks}";
 }

@@ -47,17 +47,21 @@
         {
             <AnalysisPanel Screen="Session.Analysis" HasLoaded="Session.HasLoaded" Theme="_theme" />
         }
+        else if (_tab == ShellTab.Performance)
+        {
+            <PerformancePanel Chart="Session.Performance"
+                              SortKey="Session.PerformanceSort"
+                              Ascending="Session.PerformanceSortAscending"
+                              OnSortKey="SetPerformanceSort"
+                              OnDirection="SetPerformanceAscending" />
+        }
         else if (_tab == ShellTab.Skills)
         {
             <SkillsPanel Screen="Session.Skills" HasLoaded="Session.HasLoaded" Theme="_theme" OnSelect="SelectSkills" />
         }
-        else if (_tab == ShellTab.Tracks)
-        {
-            <TracksPanel Screen="Session.Tracks" HasLoaded="Session.HasLoaded" Theme="_theme" OnSelect="SelectTracks" />
-        }
         else
         {
-            <PlaceholderTab Title="@PlaceholderTitle" />
+            <TracksPanel Screen="Session.Tracks" HasLoaded="Session.HasLoaded" Theme="_theme" OnSelect="SelectTracks" />
         }
     </main>
 
@@ -97,8 +101,6 @@
     private string StatusLine => _busy ? _progress : (_notice ?? Session.StatusText);
 
     private string CountLabel => Session.HasLoaded ? $"{Session.LoadedCount} file(s)" : "No files";
-
-    private string PlaceholderTitle => _tab == ShellTab.Performance ? "Performance" : "";
 
     protected override void OnInitialized()
     {
@@ -294,6 +296,10 @@
         _notice = null;
         Session.Clear();
     }
+
+    private void SetPerformanceSort(PerformanceSortKey key) => Session.SetPerformanceSort(key);
+
+    private void SetPerformanceAscending(bool ascending) => Session.SetPerformanceAscending(ascending);
 
     private void SelectSkills(int index) => Session.SelectSkills(index);
 

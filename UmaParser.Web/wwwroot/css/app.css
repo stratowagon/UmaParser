@@ -23,7 +23,23 @@ html[data-theme="light"] {
     --button-bg: #f0f0f0;
     --button-border: #ababab;
     --button-hover: #e5f1fb;
+    --button-pressed: #cce4f7;
     --total-bg: #e7eef5;
+    --perf-finish: #3d7ab5;
+    --perf-white: #f6e7a8;
+    --perf-gold: #e0a020;
+    --perf-unique: #8c5a12;
+    --perf-start: #3e9b6d;
+    --perf-style: #7a6bb5;
+    --perf-deduction: #b54646;
+    --perf-spread: #5c5c5c;
+    --perf-median: #1a1a1a;
+    --perf-p90: #c4483a;
+    --perf-team: #404040;
+    --perf-hover: rgba(0, 120, 215, 0.08);
+    --perf-current: #2b6ca3;
+    --perf-soft: #8a6a00;
+    --perf-hard: #b42318;
 }
 
 html[data-theme="dark"] {
@@ -45,7 +61,23 @@ html[data-theme="dark"] {
     --button-bg: #3a3a3d;
     --button-border: #555555;
     --button-hover: #4a4a4f;
+    --button-pressed: #264f78;
     --total-bg: #2c3440;
+    --perf-finish: #6ba6de;
+    --perf-white: #f0d78a;
+    --perf-gold: #e8b23a;
+    --perf-unique: #c48a3a;
+    --perf-start: #5cbf8a;
+    --perf-style: #b0a0e0;
+    --perf-deduction: #e07070;
+    --perf-spread: #d0d0d0;
+    --perf-median: #f5f5f5;
+    --perf-p90: #ff8a78;
+    --perf-team: #e8e8e8;
+    --perf-hover: rgba(38, 79, 120, 0.2);
+    --perf-current: #8ec8ff;
+    --perf-soft: #f0d060;
+    --perf-hard: #ff8a78;
 }
 
 * { box-sizing: border-box; }
@@ -165,7 +197,14 @@ button:disabled { opacity: 0.55; cursor: default; }
     flex: 1;
     min-height: 0;
     overflow: auto;
+    display: flex;
+    flex-direction: column;
     padding: 0.2rem 0.9rem 0.8rem;
+}
+
+button.on {
+    font-weight: 650;
+    background: var(--button-pressed);
 }
 
 .panel-head {
@@ -280,6 +319,239 @@ tbody tr.total {
 .empty-note {
     text-align: center;
     padding: 1.5rem 1rem;
+}
+
+.perf {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.perf-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 0.9rem;
+    margin: 0 0 0.35rem;
+    font-size: 12px;
+    line-height: 20px;
+}
+
+.legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+}
+
+.swatch,
+.mark {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    flex: none;
+    font-style: normal;
+}
+
+.swatch { border: 1px solid var(--line); }
+.swatch.finish { background: var(--perf-finish); }
+.swatch.white { background: var(--perf-white); }
+.swatch.gold { background: var(--perf-gold); }
+.swatch.unique { background: var(--perf-unique); }
+.swatch.start { background: var(--perf-start); }
+.swatch.style { background: var(--perf-style); }
+
+.mark.spread {
+    background:
+        linear-gradient(var(--perf-median), var(--perf-median)) center / 2px 10px no-repeat,
+        linear-gradient(var(--perf-spread), var(--perf-spread)) center / 12px 2px no-repeat,
+        radial-gradient(circle at 0 50%, var(--perf-spread) 2px, transparent 2.2px),
+        radial-gradient(circle at 100% 50%, var(--perf-spread) 2px, transparent 2.2px);
+}
+.mark.p90 { background: var(--perf-p90); transform: rotate(45deg) scale(0.7); }
+.mark.team { background: repeating-linear-gradient(90deg, var(--perf-team) 0 3px, transparent 3px 5px) center / 12px 2px no-repeat; }
+.mark.current { width: 3px; background: var(--perf-current); }
+.mark.soft, .mark.hard { border-radius: 50%; }
+.mark.soft { background: var(--perf-soft); }
+.mark.hard { background: var(--perf-hard); }
+
+.perf-scroll {
+    flex: 1;
+    min-height: 8rem;
+    overflow: auto;
+    border: 1px solid var(--border);
+    background: var(--grid-bg);
+}
+
+.perf-axis {
+    position: relative;
+    height: 28px;
+}
+
+.perf-axis .baseline {
+    position: absolute;
+    left: 232px;
+    right: 4px;
+    bottom: 0;
+    border-top: 1px solid var(--line);
+}
+
+.tick {
+    position: absolute;
+    top: 2px;
+    transform: translateX(-50%);
+    color: var(--muted);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.tick i {
+    position: absolute;
+    left: 50%;
+    top: 16px;
+    width: 1px;
+    height: 5px;
+    background: var(--line);
+}
+
+.perf-body { position: relative; }
+
+.team-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 2;
+    border-left: 1.4px dashed var(--perf-team);
+    pointer-events: none;
+}
+
+.perf-row {
+    display: flex;
+    height: 44px;
+    position: relative;
+    box-sizing: border-box;
+}
+
+.perf-row.alt { background: var(--grid-alt); }
+.perf-row:hover { background: var(--perf-hover); }
+
+.perf-row.current::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 2px;
+    width: 3px;
+    height: 40px;
+    background: var(--perf-current);
+}
+
+.perf-label {
+    width: 232px;
+    flex: none;
+    padding: 2px 8px 0;
+    overflow: hidden;
+}
+
+.perf-name {
+    display: flex;
+    font-size: 13px;
+    line-height: 16px;
+    white-space: nowrap;
+}
+
+.perf-name .short {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+
+.perf-name .rating { flex: none; }
+
+.perf-sub {
+    display: flex;
+    align-items: center;
+    margin-top: 1px;
+    font-size: 11px;
+    line-height: 14px;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.perf-sub .prefix {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+
+.perf-sub .races::before { content: "\00a0"; }
+.perf-sub .races.soft { color: var(--perf-soft); }
+.perf-sub .races.hard { color: var(--perf-hard); }
+
+.sample-dot {
+    width: 6px;
+    height: 6px;
+    margin-right: 4px;
+    border-radius: 50%;
+    flex: none;
+}
+.sample-dot.soft { background: var(--perf-soft); }
+.sample-dot.hard { background: var(--perf-hard); }
+
+.perf-plot {
+    position: relative;
+    flex: 1;
+    margin-right: 18px;
+}
+
+.seg, .spread, .whisker, .median, .diamond {
+    position: absolute;
+    font-style: normal;
+}
+
+.seg {
+    top: 4px;
+    height: 16px;
+    box-sizing: border-box;
+    border: 1px solid var(--line);
+}
+.seg.finish { background: var(--perf-finish); }
+.seg.white { background: var(--perf-white); }
+.seg.gold { background: var(--perf-gold); }
+.seg.unique { background: var(--perf-unique); }
+.seg.start { background: var(--perf-start); }
+.seg.style { background: var(--perf-style); }
+.seg.deduction { background: var(--perf-deduction); }
+
+.spread {
+    top: 28px;
+    height: 2px;
+    background: var(--perf-spread);
+}
+
+.whisker {
+    top: 25.5px;
+    width: 5px;
+    height: 5px;
+    margin-left: -2.5px;
+    border-radius: 50%;
+    background: var(--perf-spread);
+}
+
+.median {
+    top: 22px;
+    width: 2px;
+    height: 12px;
+    margin-left: -1px;
+    background: var(--perf-median);
+}
+
+.diamond {
+    top: 23px;
+    width: 8px;
+    height: 8px;
+    margin-left: -4px;
+    background: var(--perf-p90);
+    transform: rotate(45deg);
 }
 
 #blazor-error-ui {
