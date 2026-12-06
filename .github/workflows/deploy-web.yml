@@ -31,9 +31,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 8.0.x
 
@@ -48,9 +48,11 @@ jobs:
         run: sed -i 's#<base href="/" id="umaparser-base" />#<base href="/UmaParser/" id="umaparser-base" />#' "${{ runner.temp }}/web/wwwroot/index.html"
 
       - name: Upload GitHub Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ runner.temp }}/web/wwwroot
+          # v5 omits dotfiles unless this is set. .nojekyll has to stay in the artifact.
+          include-hidden-files: true
 
   deploy:
     needs: build
@@ -61,4 +63,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
