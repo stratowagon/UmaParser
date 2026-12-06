@@ -15,7 +15,10 @@ runs:
       shell: pwsh
       run: |
         $ErrorActionPreference = 'Stop'
-        Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+        # Execution policy is a Windows feature. On Linux this cmdlet throws.
+        if ($IsWindows) {
+          Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+        }
         & ./.github/scripts/use-dotnet-8.ps1
 
     # UmaParser.Web sets RunAOTCompilation for Release, so building the solution
