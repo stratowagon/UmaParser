@@ -20,13 +20,17 @@ public sealed class WebSession
     private PerformanceChart _performanceBase = EmptyPerformance();
     private PerformanceSortKey _performanceSort = PerformanceSortKey.Average;
     private bool _performanceAscending = true;
+    private TeamTrialBatch? _batch;
+    private NonTeamTrialLoad? _singleRace;
 
     public WebSession(string masterStatus)
     {
         MasterStatus = masterStatus;
     }
 
-    public string MasterStatus { get; }
+    public UiPreferences Preferences { get; private set; } = new();
+
+    public string MasterStatus { get; private set; }
 
     public string StatusText { get; private set; } = "Drop one or more .json capture files.";
 
@@ -96,6 +100,29 @@ public sealed class WebSession
     }
 
     /// <summary>
+    /// Replaces the saved preferences. When a drop is already published, columns, sort,
+    /// and sample thresholds are applied again without reading the capture files.
+    /// </summary>
+    public void UsePreferences(UiPreferences? preferences)
+    {
+        Preferences = preferences ?? new UiPreferences();
+        _performanceSort = Preferences.SortKey;
+        _performanceAscending = Preferences.SortAscending;
+        if (_batch != null)
+        {
+            ApplyBatch(keepSelection: true);
+        }
+    }
+
+    public void NoteMasterStatus(string status) => MasterStatus = status;
+
+    public GridColumnContext ColumnContext() => new()
+    {
+        IsTeamTrial = Skills.IsTeamTrial || Tracks.IsTeamTrial,
+        HasSkillLotMetadata = Skills.Report?.HasSkillLotMetadata ?? false,
+    };
+
+    /// <summary>
     /// Builds every screen once from every capture staged so far.
     /// Call this after the whole drop has been parsed, not after each file.
     /// </summary>
@@ -114,6 +141,8 @@ public sealed class WebSession
         _imports.Clear();
         _known.Clear();
         _names.Clear();
+        _batch = null;
+        _singleRace = null;
         Results = ResultsScreen.Empty;
         Analysis = AnalysisScreen.Blank;
         _performanceBase = EmptyPerformance();
@@ -135,6 +164,7 @@ public sealed class WebSession
         }
 
         _performanceSort = key;
+        Preferences.PerformanceSort = PerformanceSortSetting.Format(key);
         Performance = _performanceBase.Sorted(_performanceSort, _performanceAscending);
     }
 
@@ -146,6 +176,7 @@ public sealed class WebSession
         }
 
         _performanceAscending = ascending;
+        Preferences.PerformanceSortAscending = ascending;
         Performance = _performanceBase.Sorted(_performanceSort, _performanceAscending);
     }
 
@@ -155,21 +186,33 @@ public sealed class WebSession
 
     private void Rebuild()
     {
-        TeamTrialBatch batch = TeamTrialBatchBuilder.Build(_imports);
-        NonTeamTrialLoad? singleRaceLoad = batch.Kind == TeamTrialBatchKind.MixedOrNonTT
-            ? NonTeamTrialLoad.Collect(batch.SingleRaceImports)
+        _batch = TeamTrialBatchBuilder.Build(_imports);
+        _singleRace = _batch.Kind == TeamTrialBatchKind.MixedOrNonTT
+            ? NonTeamTrialLoad.Collect(_batch.SingleRaceImports)
             : null;
+        ApplyBatch(keepSelection: false);
+    }
+
+    private void ApplyBatch(bool keepSelection)
+    {
+        TeamTrialBatch batch = _batch ?? new TeamTrialBatch { Kind = TeamTrialBatchKind.Empty };
         BatchKind = batch.Kind;
-        var preferences = new GridColumnGridPreferences();
+        GridColumnGridPreferences analysis = Preferences.ColumnsFor(GridKeys.Analysis);
+        GridColumnGridPreferences skills = Preferences.ColumnsFor(GridKeys.Skills);
+        GridColumnGridPreferences tracks = Preferences.ColumnsFor(GridKeys.Tracks);
         Results = ResultsScreen.Load(batch, Theme);
-        Analysis = AnalysisScreen.Load(batch, preferences);
-        _performanceBase = PerformanceChartEngine.Build(batch, PerformanceSampleThresholds.Default);
+        Analysis = AnalysisScreen.Load(batch, analysis);
+        _performanceBase = PerformanceChartEngine.Build(batch, Preferences.SampleThresholds);
         Performance = _performanceBase.Sorted(_performanceSort, _performanceAscending);
-        Skills = SkillsScreen.Load(batch, preferences, singleRaceLoad);
-        Tracks = TracksScreen.Load(batch, preferences, singleRaceLoad);
+        Skills = keepSelection && !ReferenceEquals(Skills, SkillsScreen.Empty)
+            ? Skills.WithPreferences(skills)
+            : SkillsScreen.Load(batch, skills, _singleRace);
+        Tracks = keepSelection && !ReferenceEquals(Tracks, TracksScreen.Empty)
+            ? Tracks.WithPreferences(tracks)
+            : TracksScreen.Load(batch, tracks, _singleRace);
         StatusText = batch.Kind == TeamTrialBatchKind.RosterStats && Analysis.Summary.Length > 0
             ? Analysis.Summary
-            : DropStatusText.For(batch, singleRaceLoad);
+            : DropStatusText.For(batch, _singleRace);
     }
 
     private static CaptureImportResult Import(string fileName, IncomingCapture file)
@@ -225,16 +268,16 @@ public sealed class WebSession
         }
     }
 
-    /// <summary>
-    /// Name, size, and last-modified ticks. The browser has no full path, so this is the stand-in
-    /// for the desktop rule that the same path is kept once.
-    /// </summary>
     private static PerformanceChart EmptyPerformance() => new()
     {
         Available = false,
         EmptyMessage = PerformanceChartEngine.DropMessage,
     };
 
+    /// <summary>
+    /// Name, size, and last-modified ticks. The browser has no full path, so this is the stand-in
+    /// for the desktop rule that the same path is kept once.
+    /// </summary>
     private static string Key(IncomingCapture file) =>
         $"{file.FileName.Trim().ToUpperInvariant()}|{file.Size}|{file.LastModified.UtcDateTime.Ticks}";
 }

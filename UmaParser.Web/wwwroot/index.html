@@ -14,20 +14,57 @@
     <base href="/" id="umaparser-base" />
     <script>
         (function () {
-            var saved = null;
-            try { saved = localStorage.getItem("umaparser-theme"); } catch (e) { }
-            var theme = saved === "light" || saved === "dark"
-                ? saved
-                : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-            document.documentElement.setAttribute("data-theme", theme);
+            function readMode() {
+                try {
+                    var raw = localStorage.getItem("umaparser-settings");
+                    if (raw) {
+                        var parsed = JSON.parse(raw);
+                        if (parsed && (parsed.ColorMode === "Light" || parsed.ColorMode === "Dark" || parsed.ColorMode === "System")) {
+                            return parsed.ColorMode;
+                        }
+                    }
+                } catch (e) { }
+                try {
+                    var legacy = localStorage.getItem("umaparser-theme");
+                    if (legacy === "dark") return "Dark";
+                    if (legacy === "light") return "Light";
+                } catch (e) { }
+                return "System";
+            }
+
+            function resolve(mode) {
+                if (mode === "Dark") return "dark";
+                if (mode === "Light") return "light";
+                return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+            }
+
+            var mode = readMode();
+            document.documentElement.setAttribute("data-theme", resolve(mode));
 
             window.umaTheme = {
                 get: function () {
                     return document.documentElement.getAttribute("data-theme") || "light";
                 },
-                set: function (mode) {
-                    document.documentElement.setAttribute("data-theme", mode);
-                    try { localStorage.setItem("umaparser-theme", mode); } catch (e) { }
+                getMode: function () { return mode; },
+                set: function (resolved) {
+                    mode = resolved === "dark" ? "Dark" : "Light";
+                    document.documentElement.setAttribute("data-theme", resolved);
+                    try { localStorage.setItem("umaparser-theme", resolved); } catch (e) { }
+                },
+                setMode: function (next) {
+                    mode = next === "Light" || next === "Dark" || next === "System" ? next : "System";
+                    document.documentElement.setAttribute("data-theme", resolve(mode));
+                }
+            };
+
+            window.umaPrefs = {
+                load: function () {
+                    try { return localStorage.getItem("umaparser-settings") || ""; }
+                    catch (e) { return ""; }
+                },
+                save: function (json) {
+                    try { localStorage.setItem("umaparser-settings", json); }
+                    catch (e) { }
                 }
             };
         })();

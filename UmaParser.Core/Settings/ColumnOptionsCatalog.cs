@@ -22,7 +22,7 @@ internal sealed class GridColumnOptionsEntry
     public override string ToString() => Header;
 }
 
-internal readonly record struct ColumnOptionRow(string Id, string Header, bool IsVisible, bool IsAvailable);
+public readonly record struct ColumnOptionRow(string Id, string Header, bool IsVisible, bool IsAvailable);
 
 /// <summary>
 /// The three grids the Options dialog edits, in the same order and with the same words as WinForms.
