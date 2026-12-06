@@ -54,6 +54,22 @@
                 setMode: function (next) {
                     mode = next === "Light" || next === "Dark" || next === "System" ? next : "System";
                     document.documentElement.setAttribute("data-theme", resolve(mode));
+                },
+                watchSystem: function (dotNet) {
+                    var media = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+                    if (!media || !media.addEventListener) {
+                        return;
+                    }
+
+                    media.addEventListener("change", function () {
+                        if (mode !== "System") {
+                            return;
+                        }
+
+                        var resolved = resolve(mode);
+                        document.documentElement.setAttribute("data-theme", resolved);
+                        dotNet.invokeMethodAsync("OnSystemThemeChanged", resolved);
+                    });
                 }
             };
 
@@ -89,7 +105,21 @@
             if (event.target instanceof HTMLInputElement && event.target.type === "file") {
                 return;
             }
+
             event.preventDefault();
+            var input = document.getElementById("capture-files");
+            var files = event.dataTransfer && event.dataTransfer.files;
+            if (!input || !files || files.length === 0 || typeof DataTransfer === "undefined") {
+                return;
+            }
+
+            var transfer = new DataTransfer();
+            for (var i = 0; i < files.length; i++) {
+                transfer.items.add(files[i]);
+            }
+
+            input.files = transfer.files;
+            input.dispatchEvent(new Event("change", { bubbles: true }));
         });
     </script>
     <script src="_framework/blazor.webassembly.js"></script>
