@@ -27,7 +27,7 @@ jobs:
     name: Build, test, and publish
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up .NET 8
         uses: ./.github/actions/setup-dotnet-8
@@ -61,7 +61,7 @@ jobs:
           & ./.github/scripts/publish-desktop.ps1
 
       - name: Upload UmaParser.exe
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: UmaParser-win-x64
           path: ${{ runner.temp }}/UmaParser.exe
@@ -71,7 +71,7 @@ jobs:
     name: Publish web (Release AOT)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up .NET 8
         uses: ./.github/actions/setup-dotnet-8
