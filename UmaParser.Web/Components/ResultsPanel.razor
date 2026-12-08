@@ -1,3 +1,4 @@
+@implements IDisposable
 @if (!Screen.ShowGrid)
 {
     <p class="hint welcome">@ResultsScreen.Welcome</p>
@@ -5,13 +6,22 @@
 else
 {
     <div class="grid-wrap">
-        <table class="results">
+        <table class="@TableClass" data-grid="results" style="@_layout.TableStyle" @ref="_table">
+            <colgroup>
+                @for (int i = 0; i < Screen.Columns.Count; i++)
+                {
+                    <col style="@_layout.ColStyle(ColumnKey(Screen.Columns[i], i))" />
+                }
+            </colgroup>
             <thead>
                 <tr>
                     @for (int i = 0; i < Screen.Columns.Count; i++)
                     {
                         ResultsColumn column = Screen.Columns[i];
-                        <th scope="col" class="@NumClass(i)" title="@Tip(column)">@column.Header</th>
+                        <th scope="col" data-col="@ColumnKey(column, i)" class="@NumClass(i)" title="@Tip(column)">
+                            @column.Header
+                            <span class="col-resize" role="separator" aria-orientation="vertical" aria-label="@($"Resize {column.Header.ReplaceLineEndings(" ")}")" title="Drag to resize. Double-click to fit."></span>
+                        </th>
                     }
                 </tr>
             </thead>
@@ -22,7 +32,7 @@ else
                         @for (int i = 0; i < row.Cells.Count; i++)
                         {
                             ResultsCell cell = row.Cells[i];
-                            <td class="@CellClass(row, cell, i)" style="@ResultsStyle.For(cell, Theme)">@cell.Text</td>
+                            <td class="@CellClass(row, cell, i)" style="@ResultsStyle.For(cell, Theme)" title="@NameTip(cell, i)">@cell.Text</td>
                         }
                     </tr>
                 }
@@ -32,6 +42,9 @@ else
 }
 
 @code {
+    [Inject]
+    private IJSRuntime JS { get; set; } = default!;
+
     [Parameter, EditorRequired]
     public ResultsScreen Screen { get; set; } = ResultsScreen.Empty;
 
@@ -40,9 +53,31 @@ else
 
     private bool _render = true;
     private GridRenderGate _gate;
+    private ColumnWidthLayout _layout = null!;
+    private ElementReference _table;
+    private object? _seenRows;
+    private object? _seenColumns;
 
-    protected override void OnParametersSet() =>
+    private string TableClass => _layout.IsFixed ? "results sized" : "results";
+
+    protected override void OnInitialized()
+    {
+        _layout = new ColumnWidthLayout("results", JS);
+        _layout.Changed += OnLayoutChanged;
+        _layout.Load();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_seenRows, Screen.Rows) || !ReferenceEquals(_seenColumns, Screen.Columns))
+        {
+            _seenRows = Screen.Rows;
+            _seenColumns = Screen.Columns;
+            _layout.RequestMeasure(ColumnIds());
+        }
+
         _render = _gate.NeedsRender(Screen.Rows, Screen.Columns, Theme);
+    }
 
     protected override bool ShouldRender() => _render;
 
@@ -52,7 +87,46 @@ else
         {
             _gate.MarkRendered(Screen.Rows, Screen.Columns, Theme);
         }
+
+        if (Screen.ShowGrid)
+        {
+            _layout.AfterRender(_table, ColumnIds());
+        }
     }
+
+    public void Dispose()
+    {
+        if (_layout == null)
+        {
+            return;
+        }
+
+        _layout.Changed -= OnLayoutChanged;
+        _layout.Dispose();
+    }
+
+    private void OnLayoutChanged()
+    {
+        _render = true;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private string[] ColumnIds()
+    {
+        var ids = new string[Screen.Columns.Count];
+        for (int i = 0; i < ids.Length; i++)
+        {
+            ids[i] = ColumnKey(Screen.Columns[i], i);
+        }
+
+        return ids;
+    }
+
+    private static string ColumnKey(ResultsColumn column, int index) =>
+        string.IsNullOrEmpty(column.ToolTip) ? "results." + index : column.ToolTip;
+
+    private string? NameTip(ResultsCell cell, int index) =>
+        NumClass(index) != null || string.IsNullOrEmpty(cell.Text) ? null : cell.Text;
 
     private string? NumClass(int index) =>
         Screen.Kind == ResultsGridKind.RosterStats && index > 0 ? "num" : null;

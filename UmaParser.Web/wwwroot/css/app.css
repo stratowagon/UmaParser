@@ -471,15 +471,22 @@ td.ace {
     border: 1px solid var(--border);
     background: var(--grid-bg);
     max-height: calc(100vh - 15rem);
+    align-self: flex-start;
+    width: max-content;
+    max-width: 100%;
+    min-width: 0;
 }
 
 table {
     border-collapse: collapse;
     width: max-content;
-    min-width: 100%;
     background: var(--grid-bg);
     color: var(--grid-fg);
     font-variant-numeric: tabular-nums;
+}
+
+table.sized {
+    table-layout: fixed;
 }
 
 th, td {
@@ -497,14 +504,69 @@ th {
     font-weight: 650;
 }
 
+th:hover {
+    z-index: 3;
+}
+
+/* The header label is only as wide as its text until the user locks column widths.
+   width:100% here makes the browser stretch the column to the grid. */
 th button {
     background: transparent;
     border: 0;
     color: inherit;
     padding: 0;
-    width: 100%;
+    width: auto;
     text-align: inherit;
     border-radius: 0;
+}
+
+/* Cover the header cell so the empty part of a wide column still sorts.
+   The grip sits above this hit target. */
+th button::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+table.sized th button {
+    display: block;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+table.sized td {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+table.results th {
+    white-space: pre;
+    line-height: 1.15;
+    vertical-align: bottom;
+}
+
+.col-resize {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 8px;
+    height: 100%;
+    padding: 0;
+    cursor: col-resize;
+    touch-action: none;
+    z-index: 4;
+}
+
+.col-resize:hover,
+html.is-col-resize .col-resize {
+    background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+html.is-col-resize,
+html.is-col-resize * {
+    cursor: col-resize !important;
+    user-select: none !important;
 }
 
 th button:hover { background: transparent; text-decoration: underline; }
