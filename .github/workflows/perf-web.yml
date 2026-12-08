@@ -105,35 +105,46 @@ jobs:
             head/**/*.csproj
             base/**/*.csproj
 
+      # The CLI reads global.json from the working directory, then parents.
+      # Publish and workload install run from the workspace root, which is not
+      # either checkout. Without this pin the host picks the newest SDK and
+      # installs wasm-tools for that SDK instead of net8.
+      - name: Pin the .NET 8 SDK
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & "$env:GITHUB_WORKSPACE/head/.github/scripts/use-dotnet-8.ps1"
+          foreach ($tree in @('head', 'base')) {
+            Push-Location $tree
+            & "$env:GITHUB_WORKSPACE/head/.github/scripts/use-dotnet-8.ps1"
+            Pop-Location
+          }
+
       - name: Remember the SDK version
         id: sdk
         shell: bash
         run: |
           set -euo pipefail
           test -n "${DOTNET_ROOT}"
-          echo "DOTNET_ROOT=${DOTNET_ROOT}"
-          echo "version=$(dotnet --version)" >> "$GITHUB_OUTPUT"
+          version="$(dotnet --version)"
+          echo "DOTNET_ROOT=${DOTNET_ROOT} SDK=${version}"
+          [[ "$version" == 8.* ]]
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
 
       # Workload packs are large. Restoring them skips the download on the next run.
-      # setup-dotnet still installs the SDK; this only fills packs, metadata, and manifests.
+      # setup-dotnet still installs the SDK; this only fills the wasm packs.
       - name: Cache wasm-tools packs
         uses: actions/cache@v4
         with:
           path: |
-            ${{ env.DOTNET_ROOT }}/packs
-            ${{ env.DOTNET_ROOT }}/metadata
-            ${{ env.DOTNET_ROOT }}/sdk-manifests
+            ${{ env.DOTNET_ROOT }}/packs/Microsoft.NET.Runtime.WebAssembly.Sdk
+            ${{ env.DOTNET_ROOT }}/packs/Microsoft.NETCore.App.Runtime.Mono.browser-wasm
+            ${{ env.DOTNET_ROOT }}/packs/Microsoft.NETCore.App.Runtime.AOT.linux-x64.Cross.browser-wasm
+            ${{ env.DOTNET_ROOT }}/packs/Microsoft.NET.Runtime.MonoAOTCompiler.Task
+            ${{ env.DOTNET_ROOT }}/packs/Microsoft.NET.Runtime.MonoTargets.Sdk
+            ${{ env.DOTNET_ROOT }}/packs/Microsoft.NET.Runtime.Emscripten.*
+            ${{ env.DOTNET_ROOT }}/metadata/workloads
           key: wasm-tools-${{ steps.sdk.outputs.version }}-${{ runner.os }}
-
-      - name: Pin the .NET 8 SDK in both trees
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          foreach ($tree in @('head', 'base')) {
-            Push-Location $tree
-            & "$env:GITHUB_WORKSPACE/head/.github/scripts/use-dotnet-8.ps1"
-            Pop-Location
-          }
 
       - name: Install wasm-tools
         shell: pwsh

@@ -107,19 +107,21 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha }}
           path: base
 
+      # No NuGet cache. ParseBench and Core have no packages, so ~/.nuget/packages
+      # is never created and setup-dotnet's cache post-step fails the job.
       - name: Set up .NET 8
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 8.0.x
-          cache: true
-          cache-dependency-path: |
-            head/**/*.csproj
-            base/**/*.csproj
 
-      - name: Pin the .NET 8 SDK in both trees
+      # The CLI reads global.json from the working directory, then parents.
+      # Commands below run from the workspace root, which is not either checkout.
+      # Without this pin the host picks the newest SDK on the image.
+      - name: Pin the .NET 8 SDK
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          & "$env:GITHUB_WORKSPACE/head/.github/scripts/use-dotnet-8.ps1"
           foreach ($tree in @('head', 'base')) {
             Push-Location $tree
             & "$env:GITHUB_WORKSPACE/head/.github/scripts/use-dotnet-8.ps1"

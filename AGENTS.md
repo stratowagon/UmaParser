@@ -135,6 +135,8 @@ The job appends a markdown table to the step summary and updates one pull reques
 
 The bench project sets server GC and turns tiered PGO off. Both sides compile that project, so the setting is shared. It is there to keep a short batch from being one workstation GC pause.
 
+The runner image also has newer SDKs. The CLI reads `global.json` from the working directory, and these jobs run from a parent of the two checkouts, so each job pins .NET 8 there with `use-dotnet-8.ps1` before `dotnet` runs. `wasm-tools` is installed for that SDK. The parse job does not enable the setup-dotnet NuGet cache: Core and the bench have no packages, and the cache post-step fails when `~/.nuget/packages` was never created.
+
 Run it locally. Point both projects at the same build to read the harness noise:
 
 ```powershell
