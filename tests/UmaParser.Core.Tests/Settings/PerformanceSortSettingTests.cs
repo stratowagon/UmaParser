@@ -97,4 +97,35 @@ public sealed class PerformanceSortSettingTests
         Assert.Equal("Light", GameMasterSettingsStore.Load(file.FilePath).ColorMode);
         Assert.Equal("NotAMetric", GameMasterSettingsStore.Load(file.FilePath).PerformanceSort);
     }
+
+    [Fact]
+    public void The_current_team_checkbox_reloads_and_leaves_the_sort_alone()
+    {
+        using var file = new TempSettingsFile();
+        var seeded = new GameMasterSettings
+        {
+            ColorMode = "Dark",
+            PerformanceSort = "P90",
+            PerformanceSortAscending = false,
+        };
+        seeded.Save(file.FilePath);
+
+        Assert.False(PerformanceCurrentTeamPreferences.Load(file.FilePath));
+
+        PerformanceCurrentTeamPreferences.Save(file.FilePath, onlyCurrentTeam: true);
+        GameMasterSettings saved = GameMasterSettingsStore.Load(file.FilePath);
+        Assert.True(saved.PerformanceOnlyCurrentTeam);
+        Assert.Equal("P90", saved.PerformanceSort);
+        Assert.False(saved.PerformanceSortAscending);
+        Assert.Equal("Dark", saved.ColorMode);
+        Assert.True(PerformanceCurrentTeamPreferences.Load(file.FilePath));
+
+        PerformanceSortPreferences.Save(file.FilePath, PerformanceSortKey.Median, ascending: true);
+        Assert.True(PerformanceCurrentTeamPreferences.Load(file.FilePath));
+        Assert.Equal(PerformanceSortKey.Median, PerformanceSortPreferences.Load(file.FilePath).Key);
+
+        PerformanceCurrentTeamPreferences.Save(file.FilePath, onlyCurrentTeam: false);
+        Assert.False(PerformanceCurrentTeamPreferences.Load(file.FilePath));
+        Assert.Equal("Median", GameMasterSettingsStore.Load(file.FilePath).PerformanceSort);
+    }
 }

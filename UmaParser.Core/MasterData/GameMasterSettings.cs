@@ -25,6 +25,12 @@ internal sealed class GameMasterSettings
     public bool? PerformanceSortAscending { get; set; }
 
     /// <summary>
+    /// Performance tab "Only show current team". Null or false shows every loaded row.
+    /// The name box is not stored.
+    /// </summary>
+    public bool? PerformanceOnlyCurrentTeam { get; set; }
+
+    /// <summary>
     /// Performance tab yellow sample threshold. Null uses 20.
     /// A row is yellow when its race count is at least the red threshold and below this value.
     /// </summary>

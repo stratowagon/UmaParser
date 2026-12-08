@@ -73,8 +73,10 @@ public sealed class PerformanceUmaRow
     public required string ShortName { get; init; }
 
     /// <summary>
-    /// Catalog short name. Team Trials captures do not include a portrait rating, so this stays the short name.
-    /// A positive <see cref="RankScore"/> is appended as <c>[18,317]</c> when some other capture type supplies one.
+    /// Label drawn for this row. Team Trials captures do not include a portrait rating, so this stays the
+    /// catalog short name. A positive <see cref="RankScore"/> is appended as <c>[18,317]</c>. Outfit nicknames
+    /// and build tags belong in this string when the chart shows them. The name filter matches this label,
+    /// not <see cref="ShortName"/> on its own.
     /// </summary>
     public required string Name { get; init; }
 
@@ -163,6 +165,12 @@ public sealed class PerformanceChart
             : rosterOrder.OrderByDescending(row => row.Value(key));
         return Copy(ordered.ToList());
     }
+
+    /// <summary>
+    /// Same totals and lineup average, with <paramref name="rows"/> in this order.
+    /// The name and current-team filters use this so the axis can fit the rows on screen.
+    /// </summary>
+    public PerformanceChart WithRows(IReadOnlyList<PerformanceUmaRow> rows) => Copy(rows);
 
     private PerformanceChart Copy(IReadOnlyList<PerformanceUmaRow> rows) => new()
     {

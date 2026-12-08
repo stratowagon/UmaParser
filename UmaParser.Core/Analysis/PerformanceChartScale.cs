@@ -18,10 +18,17 @@ public readonly record struct PerformanceChartScale(double Min, double Max, doub
     /// <summary>0 at <see cref="Min"/>, 1 at <see cref="Max"/>.</summary>
     public double Fraction(double value) => (value - Min) / Span;
 
+    /// <summary>
+    /// Fits <paramref name="chart"/>'s rows, which are the rows on screen after sorting and filtering.
+    /// The axis still starts at zero, or below zero when a segment is negative. The lineup average is not
+    /// added by itself: on a full chart it already sits inside the current rows, and a filter should not
+    /// stretch the axis up to an average the visible rows never reach. The lineup line is left off the
+    /// chart when it falls outside this scale.
+    /// </summary>
     public static PerformanceChartScale For(PerformanceChart chart)
     {
         double dataMin = 0;
-        double dataMax = chart.TeamAverage;
+        double dataMax = 0;
         foreach (PerformanceUmaRow row in chart.Rows)
         {
             dataMin = Math.Min(dataMin, row.Min);

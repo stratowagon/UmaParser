@@ -21,6 +21,12 @@ public sealed class UiPreferences
     /// <summary>Null or true means ascending. False means descending.</summary>
     public bool? PerformanceSortAscending { get; set; }
 
+    /// <summary>
+    /// Performance tab "Only show current team". Null or false shows every loaded row.
+    /// The name box is not stored.
+    /// </summary>
+    public bool? PerformanceOnlyCurrentTeam { get; set; }
+
     public int? PerformanceSampleSoftThreshold { get; set; }
 
     public int? PerformanceSampleHardThreshold { get; set; }
@@ -30,6 +36,9 @@ public sealed class UiPreferences
     public PerformanceSortKey SortKey => PerformanceSortSetting.Parse(PerformanceSort);
 
     public bool SortAscending => PerformanceSortSetting.AscendingOrDefault(PerformanceSortAscending);
+
+    /// <summary>Null or false shows every Performance row. True keeps the newest file's roster.</summary>
+    public bool OnlyCurrentTeam => PerformanceOnlyCurrentTeam == true;
 
     public PerformanceSampleThresholds SampleThresholds =>
         PerformanceSampleThresholds.FromSaved(PerformanceSampleSoftThreshold, PerformanceSampleHardThreshold);
@@ -77,6 +86,7 @@ public sealed class UiPreferences
         ColorMode = ColorMode,
         PerformanceSort = PerformanceSort,
         PerformanceSortAscending = PerformanceSortAscending,
+        PerformanceOnlyCurrentTeam = PerformanceOnlyCurrentTeam,
         PerformanceSampleSoftThreshold = PerformanceSampleSoftThreshold,
         PerformanceSampleHardThreshold = PerformanceSampleHardThreshold,
         GridColumns = GridColumns,
