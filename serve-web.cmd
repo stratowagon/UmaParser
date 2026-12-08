@@ -1,6 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+set "PORT=5290"
 
 if /I "%~1"=="noBuild" goto serve
 
@@ -37,10 +38,10 @@ if not exist "%SERVE%" (
   )
 )
 
-start "" http://localhost:5280
+start "" http://localhost:%PORT%
 if exist "%SERVE%" (
-  "%SERVE%" --directory "%~dp0publish\web\wwwroot" --port 5280
+  "%SERVE%" --directory "%~dp0publish\web\wwwroot" --port %PORT%
 ) else (
-  dotnet-serve --directory "%~dp0publish\web\wwwroot" --port 5280
+  dotnet-serve --directory "%~dp0publish\web\wwwroot" --port %PORT%
 )
 exit /b %errorlevel%
