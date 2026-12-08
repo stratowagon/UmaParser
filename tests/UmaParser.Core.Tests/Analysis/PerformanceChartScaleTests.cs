@@ -41,6 +41,23 @@ public sealed class PerformanceChartScaleTests
         Assert.Equal(1_000, scale.Step);
     }
 
+    [Fact]
+    public void Scale_ignores_a_lineup_average_above_the_visible_rows()
+    {
+        var chart = new PerformanceChart
+        {
+            Available = true,
+            TeamAverage = 40_000,
+            Rows = [Row(6_000, 8_000, 7_000, 7_500, positive: 7_000)],
+        };
+
+        PerformanceChartScale scale = PerformanceChartScale.For(chart);
+
+        Assert.Equal(0, scale.Min);
+        Assert.Equal(10_000, scale.Max);
+        Assert.Equal(2_000, scale.Step);
+    }
+
     private static PerformanceUmaRow Row(
         double min,
         double max,

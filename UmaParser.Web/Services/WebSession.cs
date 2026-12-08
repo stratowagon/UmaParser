@@ -20,6 +20,7 @@ public sealed class WebSession
     private PerformanceChart _performanceBase = EmptyPerformance();
     private PerformanceSortKey _performanceSort = PerformanceSortKey.Average;
     private bool _performanceAscending = true;
+    private bool _performanceOnlyCurrentTeam;
     private TeamTrialBatch? _batch;
     private NonTeamTrialLoad? _singleRace;
 
@@ -48,6 +49,8 @@ public sealed class WebSession
     public PerformanceSortKey PerformanceSort => _performanceSort;
 
     public bool PerformanceSortAscending => _performanceAscending;
+
+    public bool PerformanceOnlyCurrentTeam => _performanceOnlyCurrentTeam;
 
     public SkillsScreen Skills { get; private set; } = SkillsScreen.Empty;
 
@@ -108,6 +111,7 @@ public sealed class WebSession
         Preferences = preferences ?? new UiPreferences();
         _performanceSort = Preferences.SortKey;
         _performanceAscending = Preferences.SortAscending;
+        _performanceOnlyCurrentTeam = Preferences.OnlyCurrentTeam;
         if (_batch != null)
         {
             ApplyBatch(keepSelection: true);
@@ -178,6 +182,17 @@ public sealed class WebSession
         _performanceAscending = ascending;
         Preferences.PerformanceSortAscending = ascending;
         Performance = _performanceBase.Sorted(_performanceSort, _performanceAscending);
+    }
+
+    public void SetPerformanceOnlyCurrentTeam(bool onlyCurrentTeam)
+    {
+        if (_performanceOnlyCurrentTeam == onlyCurrentTeam)
+        {
+            return;
+        }
+
+        _performanceOnlyCurrentTeam = onlyCurrentTeam;
+        Preferences.PerformanceOnlyCurrentTeam = onlyCurrentTeam;
     }
 
     public void SelectSkills(int index) => Skills = Skills.Select(index);

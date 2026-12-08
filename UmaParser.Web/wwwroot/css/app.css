@@ -429,6 +429,31 @@ button.on {
     font-weight: 600;
 }
 
+.panel-head input[type="text"] {
+    background: var(--input-bg);
+    color: var(--window-fg);
+    border: 1px solid var(--button-border);
+    border-radius: 4px;
+    font: inherit;
+    font-weight: 400;
+    padding: 0.28rem 0.45rem;
+    width: 11.5rem;
+}
+
+.panel-head .check {
+    font-weight: 400;
+}
+
+.panel-head .check input {
+    margin: 0;
+}
+
+.count-hint {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12.5px;
+}
+
 .summary {
     margin: 0;
     min-width: 12rem;
@@ -598,8 +623,11 @@ tbody tr.total {
 }
 
 .perf-axis {
-    position: relative;
+    position: sticky;
+    top: 0;
+    z-index: 4;
     height: 28px;
+    background: var(--grid-bg);
 }
 
 .perf-axis .baseline {

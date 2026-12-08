@@ -13,15 +13,43 @@
         </label>
         <button type="button" class="@DirClass(true)" @onclick="() => OnDirection.InvokeAsync(true)">Ascending</button>
         <button type="button" class="@DirClass(false)" @onclick="() => OnDirection.InvokeAsync(false)">Descending</button>
+        <label>
+            Name
+            <input type="text"
+                   @bind="_nameQuery"
+                   @bind:event="oninput"
+                   @bind:after="OnNameChanged"
+                   @onkeydown="OnNameKey"
+                   placeholder="@PerformanceNameQuery.Placeholder"
+                   title="@PerformanceNameQuery.SyntaxHint"
+                   autocomplete="off"
+                   spellcheck="false"
+                   aria-label="Filter by uma name" />
+        </label>
+        <button type="button" @onclick="ClearName" disabled="@(!HasQuery)">Clear</button>
+        <label class="check">
+            <input type="checkbox" checked="@OnlyCurrentTeam" @onchange="OnCurrentTeam" />
+            Only show current team
+        </label>
+        @if (!string.IsNullOrEmpty(_countHint))
+        {
+            <span class="count-hint" role="status">@_countHint</span>
+        }
     </div>
 
-    @if (!Show)
+    @if (!SourceReady)
     {
         <p class="hint empty-note">@Chart.EmptyMessage</p>
     }
     else
     {
         <p class="summary">@PerformanceChartEngine.Describe(Chart)</p>
+        @if (_rows.Count == 0)
+        {
+            <p class="hint empty-note" role="status">@PerformanceChartFilter.NoMatchMessage</p>
+        }
+        else
+        {
         <div class="perf-legend" aria-hidden="true">
             @foreach (PerformanceScoreSource source in PerformanceScoreSources.StackOrder)
             {
@@ -83,6 +111,7 @@
                 </Virtualize>
             </div>
         </div>
+        }
     }
 </div>
 
@@ -108,45 +137,42 @@
     [Parameter]
     public EventCallback<bool> OnDirection { get; set; }
 
+    [Parameter]
+    public bool OnlyCurrentTeam { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> OnOnlyCurrentTeam { get; set; }
+
     private bool _render = true;
     private PerformanceChart? _shown;
     private PerformanceSortKey _shownSort;
     private bool _shownAscending;
+    private bool _shownOnlyCurrent;
+    private string _shownQuery = "";
+    private string _nameQuery = "";
+    private string _countHint = "";
     private PerformanceChartScale _scale;
     private bool _showLine;
     private double _lineFraction;
     private readonly List<double> _ticks = new();
     private List<PaintRow> _rows = new();
 
-    private bool Show => Chart.Available && Chart.Rows.Count > 0;
+    private bool SourceReady => Chart.Available && Chart.Rows.Count > 0;
+
+    private bool HasQuery => _nameQuery.Length > 0;
 
     protected override void OnParametersSet()
     {
-        _render = !ReferenceEquals(_shown, Chart) || _shownSort != SortKey || _shownAscending != Ascending;
-        if (ReferenceEquals(_shown, Chart) || !Show)
+        bool sourceChanged = !ReferenceEquals(_shown, Chart) || _shownSort != SortKey || _shownAscending != Ascending;
+        bool filterChanged = _shownOnlyCurrent != OnlyCurrentTeam
+            || !string.Equals(_shownQuery, _nameQuery, StringComparison.Ordinal);
+        _render = sourceChanged || filterChanged;
+        if (!_render)
         {
             return;
         }
 
-        _scale = PerformanceChartScale.For(Chart);
-        _lineFraction = _scale.Fraction(Chart.TeamAverage);
-        _showLine = Chart.TeamAverage >= _scale.Min && Chart.TeamAverage <= _scale.Max;
-        _ticks.Clear();
-        if (_scale.Step > 0)
-        {
-            for (double tick = _scale.Min; tick <= _scale.Max + _scale.Step * 0.01; tick += _scale.Step)
-            {
-                _ticks.Add(tick);
-            }
-        }
-
-        var rows = new List<PaintRow>(Chart.Rows.Count);
-        for (int i = 0; i < Chart.Rows.Count; i++)
-        {
-            rows.Add(new PaintRow(Chart.Rows[i], i % 2 == 1));
-        }
-
-        _rows = rows;
+        Rebuild();
     }
 
     protected override bool ShouldRender() => _render;
@@ -158,7 +184,75 @@
             _shown = Chart;
             _shownSort = SortKey;
             _shownAscending = Ascending;
+            _shownOnlyCurrent = OnlyCurrentTeam;
+            _shownQuery = _nameQuery;
         }
+    }
+
+    private void Rebuild()
+    {
+        PerformanceChartSelection selection = PerformanceChartFilter.Apply(Chart, _nameQuery, OnlyCurrentTeam);
+        _countHint = selection.CountHint;
+        if (selection.ShownCount == 0)
+        {
+            _rows = new List<PaintRow>();
+            _ticks.Clear();
+            _showLine = false;
+            return;
+        }
+
+        PerformanceChart visible = selection.Chart;
+        _scale = PerformanceChartScale.For(visible);
+        _lineFraction = _scale.Fraction(visible.TeamAverage);
+        _showLine = visible.TeamAverage >= _scale.Min && visible.TeamAverage <= _scale.Max;
+        _ticks.Clear();
+        if (_scale.Step > 0)
+        {
+            for (double tick = _scale.Min; tick <= _scale.Max + _scale.Step * 0.01; tick += _scale.Step)
+            {
+                _ticks.Add(tick);
+            }
+        }
+
+        var rows = new List<PaintRow>(visible.Rows.Count);
+        for (int i = 0; i < visible.Rows.Count; i++)
+        {
+            rows.Add(new PaintRow(visible.Rows[i], i % 2 == 1));
+        }
+
+        _rows = rows;
+    }
+
+    private void OnNameChanged()
+    {
+        Rebuild();
+        _render = true;
+    }
+
+    private void ClearName()
+    {
+        if (_nameQuery.Length == 0)
+        {
+            return;
+        }
+
+        _nameQuery = "";
+        Rebuild();
+        _render = true;
+    }
+
+    private void OnNameKey(KeyboardEventArgs e)
+    {
+        if (e.Key is "Escape" or "Esc")
+        {
+            ClearName();
+        }
+    }
+
+    private Task OnCurrentTeam(ChangeEventArgs e)
+    {
+        bool onlyCurrent = e.Value is bool flag && flag;
+        return OnOnlyCurrentTeam.InvokeAsync(onlyCurrent);
     }
 
     private string DirClass(bool ascending) => Ascending == ascending ? "on" : "";
