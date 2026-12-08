@@ -1,0 +1,198 @@
+{
+  "note": "Steady-state managed bytes for CaptureImportService.TryImport(fileName, utf8Bytes) on Team Trials fixtures. Minimum of 5 passes after 2 warm-up passes, Release. The test fails when a file or the total is more than 15% over. Refresh with UPDATE_ALLOCATION_BASELINE=1 from a Release build (see AGENTS.md).",
+  "total": 51741928,
+  "files": [
+    {
+      "path": "TT-K0/TT-20261019_094946_386.json",
+      "bytes": 1069160
+    },
+    {
+      "path": "TT-K0/TT-20261019_095013_168.json",
+      "bytes": 1167280
+    },
+    {
+      "path": "TT-K0/TT-20261019_095030_799.json",
+      "bytes": 1101608
+    },
+    {
+      "path": "TT-K0/TT-20261019_095119_733.json",
+      "bytes": 1061816
+    },
+    {
+      "path": "TT-K0/TT-20261019_095152_966.json",
+      "bytes": 1016688
+    },
+    {
+      "path": "TT-K0/TT-20261020_101527_268.json",
+      "bytes": 1096552
+    },
+    {
+      "path": "TT-K0/TT-20261020_101600_750.json",
+      "bytes": 1012752
+    },
+    {
+      "path": "TT-K0/TT-20261020_101624_803.json",
+      "bytes": 1067352
+    },
+    {
+      "path": "TT-K0/TT-20261020_101646_565.json",
+      "bytes": 1057528
+    },
+    {
+      "path": "TT-K0/TT-20261020_101703_538.json",
+      "bytes": 1063144
+    },
+    {
+      "path": "TT-K0/TT-20261021_151430_870.json",
+      "bytes": 1212176
+    },
+    {
+      "path": "TT-K0/TT-20261021_151458_349.json",
+      "bytes": 1040824
+    },
+    {
+      "path": "TT-K0/TT-20261021_151526_816.json",
+      "bytes": 1034872
+    },
+    {
+      "path": "TT-K0/TT-20261021_151554_213.json",
+      "bytes": 1011720
+    },
+    {
+      "path": "TT-K0/TT-20261021_151611_647.json",
+      "bytes": 1090680
+    },
+    {
+      "path": "TT-Mismatch/20260409_102840_534 - Copy.json",
+      "bytes": 1618232
+    },
+    {
+      "path": "TT-Mismatch/20260409_102840_534.json",
+      "bytes": 1137728
+    },
+    {
+      "path": "TT-Mismatch/capture_20260409_102842_0012.json",
+      "bytes": 1626688
+    },
+    {
+      "path": "TT-Mismatch/different team.json",
+      "bytes": 1121320
+    },
+    {
+      "path": "TT-Older/Cafe1/TT-20260706_203330_870.json",
+      "bytes": 1003752
+    },
+    {
+      "path": "TT-Older/Cafe1/TT-20260706_203434_876.json",
+      "bytes": 974032
+    },
+    {
+      "path": "TT-Older/Cafe1/TT-20260706_203503_846.json",
+      "bytes": 999744
+    },
+    {
+      "path": "TT-Older/Pasa/TT-20260706_082127_178.json",
+      "bytes": 1045360
+    },
+    {
+      "path": "TT-Older/Pasa/TT-20260706_082154_660.json",
+      "bytes": 991784
+    },
+    {
+      "path": "TT-Older/Pasa/TT-20260706_082221_548.json",
+      "bytes": 1062136
+    },
+    {
+      "path": "TT-Older/SGolshi/TT-20260722_101400_639.json",
+      "bytes": 1018880
+    },
+    {
+      "path": "TT-Older/SGolshi/TT-20260722_101425_156.json",
+      "bytes": 985744
+    },
+    {
+      "path": "TT-Older/Xoguri/TT-20260722_200955_725.json",
+      "bytes": 1039640
+    },
+    {
+      "path": "TT-Older/Xoguri/TT-20260722_201036_374.json",
+      "bytes": 1031680
+    },
+    {
+      "path": "TT-StyleChange/20260412_154143_173.json",
+      "bytes": 982784
+    },
+    {
+      "path": "TT-StyleChange/20260412_154207_104.json",
+      "bytes": 1021616
+    },
+    {
+      "path": "TT-StyleChange/20260412_154246_386.json",
+      "bytes": 1117072
+    },
+    {
+      "path": "TT-StyleChange/20260412_193752_899.json",
+      "bytes": 1016592
+    },
+    {
+      "path": "TT-StyleChange/20260412_193815_164.json",
+      "bytes": 1136912
+    },
+    {
+      "path": "TT-StyleChange/20260413_100238_976.json",
+      "bytes": 1012656
+    },
+    {
+      "path": "TT-StyleChange/20260413_100312_945.json",
+      "bytes": 1175128
+    },
+    {
+      "path": "TT-StyleChange/20260413_100340_674.json",
+      "bytes": 975456
+    },
+    {
+      "path": "TT-SwapTest/TT-20260609_162707_185.json",
+      "bytes": 1004112
+    },
+    {
+      "path": "TT-SwapTest/TT-20260609_162740_799.json",
+      "bytes": 1093848
+    },
+    {
+      "path": "TT-SwapTest/TT-20260609_162836_795.json",
+      "bytes": 1063760
+    },
+    {
+      "path": "TT-SwapTest/TT-20260609_221401_525.json",
+      "bytes": 1035336
+    },
+    {
+      "path": "TT-SwapTest/TT-20260609_221431_689.json",
+      "bytes": 982248
+    },
+    {
+      "path": "TT-SwapTest/TT-20260610_102406_196.json",
+      "bytes": 1161200
+    },
+    {
+      "path": "TT-SwapTest/TT-20260610_102513_152.json",
+      "bytes": 1105744
+    },
+    {
+      "path": "TT-SwapTest/TT-20260610_102541_936.json",
+      "bytes": 1038912
+    },
+    {
+      "path": "TT-SwapTest/TT-20260610_102607_620.json",
+      "bytes": 1038584
+    },
+    {
+      "path": "TT-SwapTest/TT-20260610_102634_837.json",
+      "bytes": 994408
+    },
+    {
+      "path": "TT-SwapTest/TT-20260610_135631_287.json",
+      "bytes": 1024688
+    }
+  ]
+}
