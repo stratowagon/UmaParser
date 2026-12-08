@@ -1,3 +1,4 @@
+@implements IDisposable
 @if (!HasLoaded)
 {
     <p class="hint">Drop one or more .json capture files onto this window.</p>
@@ -9,12 +10,21 @@ else if (!Screen.ShowGrid)
 else
 {
     <div class="grid-wrap">
-        <table class="analysis">
+        <table class="@TableClass" data-grid="analysis" style="@_layout.TableStyle" @ref="_table">
+            <colgroup>
+                @foreach (var column in Screen.Columns)
+                {
+                    <col style="@_layout.ColStyle(column.Id)" />
+                }
+            </colgroup>
             <thead>
                 <tr>
                     @foreach (var column in Screen.Columns)
                     {
-                        <th scope="col" class="@NumClass(column.Id)" title="@column.Tooltip">@column.Header</th>
+                        <th scope="col" data-col="@column.Id" class="@NumClass(column.Id)" title="@column.Tooltip">
+                            @column.Header
+                            <span class="col-resize" role="separator" aria-orientation="vertical" aria-label="@($"Resize {column.Header}")" title="Drag to resize. Double-click to fit."></span>
+                        </th>
                     }
                 </tr>
             </thead>
@@ -24,7 +34,8 @@ else
                     <tr class="@(row.IsTeamBoundary ? "boundary" : null)">
                         @foreach (var column in Screen.Columns)
                         {
-                            <td class="@CellClass(row, column.Id)" style="@BandStyle.For(row.BandFor(column.Id), Theme)">@row.TextFor(column.Id)</td>
+                            string text = row.TextFor(column.Id);
+                            <td class="@CellClass(row, column.Id)" style="@BandStyle.For(row.BandFor(column.Id), Theme)" title="@Tip(text, column.Id)">@text</td>
                         }
                     </tr>
                 }
@@ -34,6 +45,9 @@ else
 }
 
 @code {
+    [Inject]
+    private IJSRuntime JS { get; set; } = default!;
+
     [Parameter, EditorRequired]
     public AnalysisScreen Screen { get; set; } = AnalysisScreen.Blank;
 
@@ -48,9 +62,29 @@ else
     private AnalysisScreen? _shown;
     private bool _shownLoaded;
     private ColorTheme _shownTheme;
+    private ColumnWidthLayout _layout = null!;
+    private ElementReference _table;
+    private object? _seenRows;
+    private object? _seenColumns;
+
+    private string TableClass => _layout.IsFixed ? "analysis sized" : "analysis";
+
+    protected override void OnInitialized()
+    {
+        _layout = new ColumnWidthLayout("analysis", JS);
+        _layout.Changed += OnLayoutChanged;
+        _layout.Load();
+    }
 
     protected override void OnParametersSet()
     {
+        if (Screen.ShowGrid && (!ReferenceEquals(_seenRows, Screen.Rows) || !ReferenceEquals(_seenColumns, Screen.Columns)))
+        {
+            _seenRows = Screen.Rows;
+            _seenColumns = Screen.Columns;
+            _layout.RequestMeasure(Screen.Columns.Select(column => column.Id).ToArray());
+        }
+
         _render = !_seen
             || !ReferenceEquals(_shown, Screen)
             || _shownLoaded != HasLoaded
@@ -68,7 +102,32 @@ else
             _shownLoaded = HasLoaded;
             _shownTheme = Theme;
         }
+
+        if (Screen.ShowGrid)
+        {
+            _layout.AfterRender(_table, Screen.Columns.Select(column => column.Id).ToArray());
+        }
     }
+
+    public void Dispose()
+    {
+        if (_layout == null)
+        {
+            return;
+        }
+
+        _layout.Changed -= OnLayoutChanged;
+        _layout.Dispose();
+    }
+
+    private void OnLayoutChanged()
+    {
+        _render = true;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private static string? Tip(string text, string id) =>
+        NumClass(id) != null || string.IsNullOrEmpty(text) ? null : text;
 
     private static string? NumClass(string id) =>
         id is GridColumnIds.Analysis.Uma or GridColumnIds.Analysis.Style ? null : "num";
