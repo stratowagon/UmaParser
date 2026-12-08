@@ -6,6 +6,11 @@ in improving your team.
 
 Some of the features are also useful for CMs, Room matches, and Practice rooms.
 
+## Update: 3.0.0
+A web-based version of the app is now available [here](https://stratowagon.github.io/UmaParser/).
+This should have all the same features as the windows app, but can run in your browser.  You still
+just drag and drop files into the window.  Options settings are stored in local browser storage.
+
 ## Prereqs
 You will need to have a tool to collect json API captures of races to use this.
 A non-invasive tool for this is Werseter's excellent [UmaDump](https://werseter.github.io/umadump/).
