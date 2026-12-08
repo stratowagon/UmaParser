@@ -320,7 +320,7 @@ public sealed class TracksScreen
             return null;
         }
 
-        List<(RaceAppearance Appearance, int Distance, string TrackName)> appearances =
+        List<TrackSample> appearances =
             RaceAppearanceBuilder.ForTracks(races, uma.Identity);
         if (appearances.Count == 0)
         {

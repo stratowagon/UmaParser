@@ -12,8 +12,8 @@ public static class TracksColumnSet
         return
         [
             Col(GridColumnIds.Tracks.Track, "Track",
-                "Race course + distance.",
-                "Race course and distance. This identity column is always shown first.  KNOWN ISSUE: Tracks that have more than one course with the same distance are being combined.",
+                "Race course and distance. Inner and outer layouts are separate rows.",
+                "Race course and distance. Layouts that share a name and distance, such as inner and outer, are separate rows. This identity column is always shown first.",
                 typeof(string), true, r => r.Track),
             Col(GridColumnIds.Tracks.Distance, "Distance",
                 "Distance in meters.",

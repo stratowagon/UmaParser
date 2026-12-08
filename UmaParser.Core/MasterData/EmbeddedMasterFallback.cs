@@ -1258,6 +1258,11 @@ internal static class EmbeddedMasterFallback
         { 97, new TeamTrialsScoreEntry(97, "Evolved Skill Activated", "Score obtained for activating evolved skills.", 1200) },
     };
 
+    // Each row is race_instance id → name, distance, ground, turn, inout.
+    // inout: 1 neither, 2 inner, 3 outer, 4 outer-inner. Course set id and race track id
+    // are the optional trailing arguments and are 0 here. Re-run Tools/ExportFallback
+    // against master.mdb to write them. Tracks still separates layouts by the fields
+    // below, and does not fold a missing inout back into name + distance.
     private static readonly Dictionary<int, RaceCourseInfo> RaceCourses = new()
     {
         { 100101, new RaceCourseInfo(100101, "Tokyo", 1600, 2, 2, 1) },

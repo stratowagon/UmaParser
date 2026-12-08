@@ -28,7 +28,7 @@ public sealed class NonTeamTrialLoadTests
 
         UmaIdentity first = load.Identities[0];
         List<RaceAppearance> skills = RaceAppearanceBuilder.ForSkills(load.Races, first);
-        List<(RaceAppearance Appearance, int Distance, string TrackName)> tracks =
+        List<TrackSample> tracks =
             RaceAppearanceBuilder.ForTracks(load.Races, first);
         Assert.NotEmpty(skills);
         Assert.Equal(skills.Count, tracks.Count);
@@ -49,7 +49,7 @@ public sealed class NonTeamTrialLoadTests
         });
         Assert.Equal(skills.Select(appearance => appearance.Horse.TrainedCharaId), tracks.Select(item => item.Appearance.Horse.TrainedCharaId));
         Assert.Equal(load.Races.Where(race => race.LocalPlayerHorses.Any(pair => first.IsSameUma(pair.Identity))).Select(race => race.Distance),
-            tracks.Select(item => item.Distance));
+            tracks.Select(item => item.Course.Distance));
     }
 
     [Fact]
@@ -69,12 +69,15 @@ public sealed class NonTeamTrialLoadTests
             Assert.Same(participants.Simulation, appearance.Simulation);
             Assert.Equal(0, appearance.Result.TeamTotalScore);
 
-            (RaceAppearance trackAppearance, int distance, string trackName) = Assert.Single(
+            TrackSample track = Assert.Single(
                 RaceAppearanceBuilder.ForTracks(new[] { participants }, identity),
                 item => ReferenceEquals(item.Appearance.Horse, horse));
-            Assert.Same(horse, trackAppearance.Horse);
-            Assert.Equal(participants.Distance, distance);
-            Assert.Equal(participants.TrackName, trackName);
+            Assert.Same(horse, track.Appearance.Horse);
+            Assert.Equal(participants.Distance, track.Course.Distance);
+            Assert.Equal(participants.TrackName, track.Course.Name);
+            Assert.Equal(participants.CourseSetId, track.Course.CourseSetId);
+            Assert.True(participants.CourseSetId > 0);
+            Assert.Equal(participants.InOut, track.Course.InOut);
         }
     }
 }

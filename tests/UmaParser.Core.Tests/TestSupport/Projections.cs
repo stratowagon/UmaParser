@@ -125,7 +125,21 @@ internal static class Projections
                 CharaId = identity.CharaId,
                 RankScore = identity.RankScore,
                 Skills = Skills(SkillActivationAnalyzer.Analyze(new[] { appearance }, name)),
-                Tracks = TracksAnalyzer.Analyze(new[] { (appearance, parts.Distance, parts.TrackName) }, name),
+                Tracks = TracksAnalyzer.Analyze(
+                    new[]
+                    {
+                        new TrackSample(
+                            appearance,
+                            TrackCourse.Capture(
+                                parts.CourseSetId,
+                                parts.RaceTrackId,
+                                parts.TrackName,
+                                parts.Distance,
+                                parts.Ground,
+                                parts.Turn,
+                                parts.InOut)),
+                    },
+                    name),
             });
         }
 
