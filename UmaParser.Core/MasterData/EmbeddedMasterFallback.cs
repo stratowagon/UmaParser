@@ -8,6 +8,8 @@ internal static class EmbeddedMasterFallback
 {
     public static void Apply(GameMasterCatalog catalog)
     {
+        catalog.MergeSection(MasterTextCategory.CardName, CardNames);
+        catalog.MergeSection(MasterTextCategory.OutfitTitle, OutfitTitles);
         catalog.MergeSection(MasterTextCategory.CharaShortName, CharaShortNames);
         catalog.MergeSection(MasterTextCategory.RaceTrackName, RaceTrackNames);
         catalog.MergeSkillEntries(Skills);
@@ -16,6 +18,22 @@ internal static class EmbeddedMasterFallback
     }
 
     #region Embedded fallback dictionaries
+
+    // Starter titles for the cards whose official English names are quoted in the outfit-tag notes.
+    // ExportFallback replaces this whole file from master.mdb, including every category 4 and 5 row.
+    private static readonly Dictionary<int, string> CardNames = new()
+    {
+        { 100101, "[Special Dreamer] Special Week" },
+        { 100102, "[Hopp'n♪Happy Heart] Special Week" },
+        { 100103, "[Ruler of Japan] Special Week" },
+    };
+
+    private static readonly Dictionary<int, string> OutfitTitles = new()
+    {
+        { 100101, "[Special Dreamer]" },
+        { 100102, "[Hopp'n♪Happy Heart]" },
+        { 100103, "[Ruler of Japan]" },
+    };
 
     private static readonly Dictionary<int, string> CharaShortNames = new()
     {

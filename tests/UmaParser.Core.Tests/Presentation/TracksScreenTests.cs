@@ -1,4 +1,5 @@
 using UmaParser.Analysis;
+using UmaParser.MasterData;
 using UmaParser.Core.Tests.TestSupport;
 using UmaParser.Import;
 using UmaParser.ObjectModel;
@@ -22,8 +23,9 @@ public sealed class TracksScreenTests
         TeamTrialBatch batch = TrialSets.Build("TT-K0");
         TracksScreen screen = TracksScreen.Load(batch, AllColumns);
 
+        UmaBuildIndex labels = UmaBuildIndex.FromTrials(batch.Trials.Values.ToList());
         Assert.Equal(
-            RosterListing.FromTrial(batch.Trials.Values.First()).Select(uma => uma.Name),
+            batch.Trials.Values.First().RosterTrainedCharaIds.Select(labels.Label),
             screen.Umas.Select(uma => uma.Name));
         Assert.Equal(15, screen.Umas.Count);
         Assert.Equal(0, screen.SelectedIndex);
@@ -73,11 +75,11 @@ public sealed class TracksScreenTests
     public void Mismatch_keeps_the_stable_core_and_pins_the_load_summary_until_the_uma_changes()
     {
         TeamTrialBatch batch = TrialSets.Build("TT-Mismatch");
-        RosterConsistencyReport consistency = RosterConsistencyAnalyzer.Analyze(batch);
         TracksScreen screen = TracksScreen.Load(batch, AllColumns);
+        UmaBuildIndex labels = UmaBuildIndex.FromTrials(batch.Trials.Values.ToList());
 
-        Assert.Equal(consistency.StableCore.Select(uma => uma.DisplayName), screen.Umas.Select(uma => uma.Name));
-        Assert.Equal(TrackCellText.ConsistentUmas(screen.Umas.Count), screen.Summary);
+        Assert.Equal(labels.IdsInFirstSeenOrder, screen.Umas.Select(uma => uma.TrainedCharaId));
+        Assert.Contains("files", screen.Summary);
         Assert.DoesNotContain("Team type:", screen.Summary);
         Assert.NotEmpty(screen.Rows);
         Assert.True(screen.GridRows[^1].IsFooter);
@@ -86,7 +88,8 @@ public sealed class TracksScreenTests
         TracksScreen changed = screen.Select(1);
         Assert.Contains("Team type:", changed.Summary);
         Assert.Equal(screen.Umas[1].Name, changed.Report!.UmaName);
-        Assert.Equal(TrackCellText.Report(changed.Report), changed.Summary);
+        Assert.Contains(TrackCellText.Report(changed.Report), changed.Summary);
+        Assert.Contains("files.", changed.Summary);
     }
 
     [Fact]
@@ -110,7 +113,7 @@ public sealed class TracksScreenTests
 
         Assert.Equal(TeamTrialBatchKind.MixedOrNonTT, batch.Kind);
         Assert.False(screen.IsTeamTrial);
-        Assert.Equal(load.Identities.Select(identity => identity.GetDisplayName()), screen.Umas.Select(uma => uma.Name));
+        Assert.Equal(OutfitName.LabelAll(load.Identities), screen.Umas.Select(uma => uma.Name));
         Assert.True(screen.Umas.Count > 1);
         Assert.DoesNotContain(screen.Columns, column => column.Id == GridColumnIds.Tracks.AvgSkillPts);
         Assert.Equal(TrackCellText.Report(screen.Report!), screen.Summary);
@@ -142,8 +145,8 @@ public sealed class TracksScreenTests
 
         TracksScreen screen = TracksScreen.Load(batch, AllColumns, reversed);
 
-        Assert.Equal(reversed.Identities.Select(identity => identity.GetDisplayName()), screen.Umas.Select(uma => uma.Name));
-        Assert.Equal(reversed.Identities[0].GetDisplayName(), screen.Report!.UmaName);
+        Assert.Equal(OutfitName.LabelAll(reversed.Identities), screen.Umas.Select(uma => uma.Name));
+        Assert.Equal(OutfitName.LabelAll(reversed.Identities)[0], screen.Report!.UmaName);
     }
 
     [Fact]

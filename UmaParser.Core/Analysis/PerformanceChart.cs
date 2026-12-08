@@ -69,16 +69,22 @@ public sealed class PerformanceUmaRow
     public required int TrainedCharaId { get; init; }
     public required int RosterIndex { get; init; }
 
-    /// <summary>Catalog short name, without the rank-score suffix.</summary>
+    /// <summary>
+    /// Outfit label painted on the row: the tag, and <c>#n</c> when the drop has more than one build of that card.
+    /// The name filter matches <see cref="Name"/>, which is this text plus a rank score when the capture has one.
+    /// </summary>
     public required string ShortName { get; init; }
 
     /// <summary>
-    /// Label drawn for this row. Team Trials captures do not include a portrait rating, so this stays the
-    /// catalog short name. A positive <see cref="RankScore"/> is appended as <c>[18,317]</c>. Outfit nicknames
-    /// and build tags belong in this string when the chart shows them. The name filter matches this label,
-    /// not <see cref="ShortName"/> on its own.
+    /// Label the row shows and the name filter matches. Team Trials captures do not include a portrait
+    /// rating, so this is the outfit label: the tag, <c>#n</c> when this card has more than one build,
+    /// and nothing else. A positive <see cref="RankScore"/> is appended as <c>[18,317]</c>.
+    /// The filter matches this string, not a catalog short name kept beside it.
     /// </summary>
     public required string Name { get; init; }
+
+    /// <summary>1-based build index for this card. 0 when the drop has only one build of the card.</summary>
+    public int BuildNumber { get; init; }
 
     /// <summary>Portrait rating when the capture has one. Team Trials rows leave this at 0.</summary>
     public required int RankScore { get; init; }
@@ -229,6 +235,7 @@ public static class PerformanceChartEngine
         }
 
         GameMasterCatalog catalog = GameMasterService.Current.Catalog;
+        UmaBuildIndex builds = UmaBuildIndex.FromTrials(trials);
         var byKey = new Dictionary<UmaRowKey, UmaAccumulator>();
         var seen = new List<UmaRowKey>();
         foreach (TeamTrialResult trial in trials)
@@ -284,7 +291,7 @@ public static class PerformanceChartEngine
         for (int index = 0; index < order.Count; index++)
         {
             UmaAccumulator acc = byKey[order[index]];
-            rows.Add(acc.ToRow(index, currentSet.Contains(order[index]), thresholds, catalog));
+            rows.Add(acc.ToRow(index, currentSet.Contains(order[index]), thresholds, catalog, builds));
         }
 
         IEnumerable<PerformanceUmaRow> lineup = rows.Where(row => row.InCurrentLineup);
@@ -371,7 +378,8 @@ public static class PerformanceChartEngine
             int rosterIndex,
             bool inCurrentLineup,
             PerformanceSampleThresholds thresholds,
-            GameMasterCatalog catalog)
+            GameMasterCatalog catalog,
+            UmaBuildIndex builds)
         {
             int raceCount = _scores.Count;
             var segments = new List<PerformanceSegment>(PerformanceScoreSources.StackOrder.Count);
@@ -385,9 +393,13 @@ public static class PerformanceChartEngine
                 });
             }
 
-            string shortName = catalog.FormatCharaShortName(CharaId);
+            string shortName = builds.TryGet(TrainedCharaId, out UmaBuildInfo? build)
+                ? build.Label
+                : catalog.FormatCharaShortName(CharaId);
             string name = FormatName(shortName, RankScore);
+            int buildNumber = build?.BuildNumber ?? 0;
             string subtitle = FormatSubtitle(Distance, Style, raceCount);
+            string? detail = build?.ChartTooltip(subtitle);
             double average = _scores.Average();
             double median = ScorePercentile.Linear(_scores, 0.5);
             double p90 = ScorePercentile.Linear(_scores, 0.9);
@@ -398,6 +410,7 @@ public static class PerformanceChartEngine
                 RosterIndex = rosterIndex,
                 ShortName = shortName,
                 Name = name,
+                BuildNumber = buildNumber,
                 RankScore = RankScore,
                 Distance = Distance,
                 Style = Style,
@@ -422,6 +435,7 @@ public static class PerformanceChartEngine
                 RosterIndex = row.RosterIndex,
                 ShortName = row.ShortName,
                 Name = row.Name,
+                BuildNumber = row.BuildNumber,
                 RankScore = row.RankScore,
                 Distance = row.Distance,
                 Style = row.Style,
@@ -438,18 +452,26 @@ public static class PerformanceChartEngine
                 P75 = row.P75,
                 P90 = row.P90,
                 SkillAverage = row.SkillAverage,
-                Tooltip = FormatTooltip(row),
+                Tooltip = FormatTooltip(row, detail),
             };
         }
     }
 
-    internal static string FormatTooltip(PerformanceUmaRow row)
+    internal static string FormatTooltip(PerformanceUmaRow row, string? detail = null)
     {
         var text = new StringBuilder();
-        text.Append(row.Name);
-        text.Append(" · ");
-        text.Append(row.Subtitle);
-        text.AppendLine();
+        if (!string.IsNullOrEmpty(detail))
+        {
+            text.AppendLine(detail);
+        }
+        else
+        {
+            text.Append(row.Name);
+            text.Append(" · ");
+            text.Append(row.Subtitle);
+            text.AppendLine();
+        }
+
         text.Append("Average ").Append(Points(row.Average));
         text.Append("    Median ").Append(Points(row.Median));
         text.Append("    P90 ").Append(Points(row.P90));

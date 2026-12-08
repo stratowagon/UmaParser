@@ -1,4 +1,5 @@
 using UmaParser.Analysis;
+using UmaParser.Core.Tests.TestSupport;
 using Xunit;
 
 namespace UmaParser.Core.Tests.Analysis;
@@ -50,6 +51,30 @@ public sealed class PerformanceChartFilterTests
 
         PerformanceChartSelection subtitle = PerformanceChartFilter.Apply(chart, "sprint", onlyCurrentTeam: false);
         Assert.Empty(subtitle.Chart.Rows);
+    }
+
+    [Fact]
+    public void Summer_and_build_number_queries_match_the_outfit_labels()
+    {
+        PerformanceChart summerChart = PerformanceChartEngine.Build(TrialSets.Build("TT-K0"));
+        PerformanceChartSelection summer = PerformanceChartFilter.Apply(summerChart, "summer", onlyCurrentTeam: false);
+
+        Assert.NotEmpty(summer.Chart.Rows);
+        Assert.All(summer.Chart.Rows, row => Assert.Contains("summer", row.Name, StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(summer.Chart.Rows, row => row.Name == "Special Week (summer)");
+        Assert.Equal(
+            summerChart.Rows.Where(row => row.Name.Contains("summer", StringComparison.OrdinalIgnoreCase)).Select(row => row.TrainedCharaId),
+            summer.Chart.Rows.Select(row => row.TrainedCharaId));
+
+        PerformanceChart builds = PerformanceChartEngine.Build(TrialSets.Build("TT-Mismatch"));
+        PerformanceChartSelection numbered = PerformanceChartFilter.Apply(builds, "#2", onlyCurrentTeam: false);
+
+        Assert.Contains(numbered.Chart.Rows, row => row.Name == "Air Groove #2");
+        Assert.DoesNotContain(numbered.Chart.Rows, row => row.Name == "Air Groove #1");
+        Assert.All(numbered.Chart.Rows, row => Assert.Contains("#2", row.Name, StringComparison.Ordinal));
+        Assert.Equal(
+            builds.Rows.Where(row => row.Name.Contains("#2", StringComparison.Ordinal)).Select(row => row.TrainedCharaId),
+            numbered.Chart.Rows.Select(row => row.TrainedCharaId));
     }
 
     [Fact]

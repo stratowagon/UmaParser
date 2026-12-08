@@ -1,5 +1,6 @@
 using UmaParser.Analysis;
 using UmaParser.Import;
+using UmaParser.MasterData;
 using UmaParser.ObjectModel;
 using UmaParser.Settings;
 
@@ -10,6 +11,12 @@ public sealed class TracksUmaOption
 {
     public required int TrainedCharaId { get; init; }
     public required string Name { get; init; }
+
+    /// <summary>Grade, stats, and the other facts that tell two builds of one outfit apart.</summary>
+    public string Detail { get; init; } = "";
+
+    /// <summary>Team Trials files this trained id appears in. 0 for a single-race option.</summary>
+    public int FileCount { get; init; }
 
     /// <summary>Set for Champions Meet, Room Match, and Practice. Null for Team Trials.</summary>
     public UmaIdentity? Identity { get; init; }
@@ -121,39 +128,36 @@ public sealed class TracksScreen
                     return Empty;
                 }
 
-                List<TracksUmaOption> umas = RosterListing.FromTrial(trials[0])
-                    .Select(entry => new TracksUmaOption
-                    {
-                        TrainedCharaId = entry.TrainedCharaId,
-                        Name = entry.Name,
-                    })
+                UmaBuildIndex labels = UmaBuildIndex.FromTrials(trials);
+                List<TracksUmaOption> umas = trials[0].RosterTrainedCharaIds
+                    .Select(id => Option(labels, id))
                     .ToList();
                 return Build(umas, 0, trials, Array.Empty<SingleRaceParticipants>(), preferences, teamTrial: true, pinnedSummary: null);
             }
             case TeamTrialBatchKind.RosterMismatch:
             {
                 List<TeamTrialResult> trials = CopyTrials(batch);
-                RosterConsistencyReport consistency = RosterConsistencyAnalyzer.Analyze(trials);
-                List<TracksUmaOption> umas = consistency.StableCore
-                    .Select(uma => new TracksUmaOption
-                    {
-                        TrainedCharaId = uma.TrainedCharaId,
-                        Name = uma.DisplayName,
-                    })
+                UmaBuildIndex labels = UmaBuildIndex.FromTrials(trials);
+                List<TracksUmaOption> umas = labels.IdsInFirstSeenOrder
+                    .Select(id => Option(labels, id, placed: true))
                     .ToList();
-                string pinned = TrackCellText.ConsistentUmas(umas.Count);
+                string pinned = BuildCoverageText.Summary(
+                    umas.Select(uma => (uma.Name, uma.FileCount)).ToList(),
+                    trials.Count);
                 int index = umas.Count > 0 ? 0 : -1;
                 return Build(umas, index, trials, Array.Empty<SingleRaceParticipants>(), preferences, teamTrial: true, pinnedSummary: pinned);
             }
             case TeamTrialBatchKind.MixedOrNonTT:
             {
                 NonTeamTrialLoad load = singleRaceLoad ?? NonTeamTrialLoad.Collect(batch.SingleRaceImports);
+                IReadOnlyList<string> names = OutfitName.LabelAll(load.Identities);
                 List<TracksUmaOption> umas = load.Identities
-                    .Select(identity => new TracksUmaOption
+                    .Select((identity, index) => new TracksUmaOption
                     {
                         TrainedCharaId = identity.TrainedCharaId,
-                        Name = identity.GetDisplayName(),
+                        Name = names[index],
                         Identity = identity,
+                        Detail = names[index],
                     })
                     .ToList();
                 int index = umas.Count > 0 ? 0 : -1;
@@ -287,7 +291,7 @@ public sealed class TracksScreen
         return new TracksScreen(
             umas,
             index,
-            pinnedSummary ?? TrackCellText.Report(report),
+            pinnedSummary ?? ReportSummary(uma, trials.Count, TrackCellText.Report(report)),
             report.Rows,
             gridRows,
             columns,
@@ -338,6 +342,32 @@ public sealed class TracksScreen
         }
 
         return TrackCellText.Unavailable(uma.Name);
+    }
+
+    private static TracksUmaOption Option(UmaBuildIndex labels, int trainedCharaId, bool placed = false)
+    {
+        if (!labels.TryGet(trainedCharaId, out UmaBuildInfo? info))
+        {
+            return new TracksUmaOption { TrainedCharaId = trainedCharaId, Name = $"#{trainedCharaId}" };
+        }
+
+        return new TracksUmaOption
+        {
+            TrainedCharaId = trainedCharaId,
+            Name = placed ? info.PlacedName : info.Label,
+            Detail = info.Tooltip(),
+            FileCount = info.FileCount,
+        };
+    }
+
+    private static string ReportSummary(TracksUmaOption uma, int fileCount, string report)
+    {
+        if (fileCount > 0 && uma.FileCount > 0 && uma.FileCount < fileCount)
+        {
+            return $"{uma.FileCount} of {fileCount} files. {report}";
+        }
+
+        return report;
     }
 
     private static List<TeamTrialResult> CopyTrials(TeamTrialBatch batch)

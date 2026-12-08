@@ -59,6 +59,10 @@
             <span class="legend-item"><i class="mark p90"></i>P90</span>
             <span class="legend-item"><i class="mark team"></i>Current lineup average</span>
             <span class="legend-item"><i class="mark current"></i>Current lineup</span>
+            @foreach (int number in BuildNumbers)
+            {
+                <span class="legend-item"><i class="mark build @BuildClass(number)"></i>Build #@number</span>
+            }
             <span class="legend-item"><i class="mark soft"></i>Short sample</span>
             <span class="legend-item"><i class="mark hard"></i>Very short sample</span>
         </div>
@@ -81,6 +85,10 @@
                     <div class="perf-row @(paint.Alt ? "alt" : null) @(paint.Row.InCurrentLineup ? "current" : null)" title="@paint.Row.Tooltip">
                         <div class="perf-label">
                             <div class="perf-name">
+                                @if (paint.Row.BuildNumber > 0)
+                                {
+                                    <i class="build-mark @BuildClass(paint.Row.BuildNumber)"></i>
+                                }
                                 <span class="short">@paint.Row.ShortName</span>
                                 @if (paint.Row.RankScore > 0)
                                 {
@@ -256,6 +264,11 @@
     }
 
     private string DirClass(bool ascending) => Ascending == ascending ? "on" : "";
+
+    private IEnumerable<int> BuildNumbers =>
+        _rows.Select(row => row.Row.BuildNumber).Where(number => number > 0).Distinct().OrderBy(number => number);
+
+    private static string BuildClass(int number) => "b" + (((number - 1) % 6) + 1);
 
     private Task OnSort(ChangeEventArgs e)
     {

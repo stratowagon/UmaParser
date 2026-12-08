@@ -161,7 +161,7 @@
       "TeamIndex": 1
     },
     {
-      "Name": "Maruzensky",
+      "Name": "Maruzensky (stage)",
       "RunningStyleLabel": "Front",
       "StyleOverlap": "None",
       "Distance": "Mile",
@@ -193,7 +193,7 @@
       "TeamIndex": 1
     },
     {
-      "Name": "Mihono Bourbon",
+      "Name": "Mihono Bourbon (02)",
       "RunningStyleLabel": "Front",
       "StyleOverlap": "None",
       "Distance": "Medium",
@@ -257,7 +257,7 @@
       "TeamIndex": 2
     },
     {
-      "Name": "Special Week",
+      "Name": "Special Week (summer)",
       "RunningStyleLabel": "Late",
       "StyleOverlap": "None",
       "Distance": "Medium",
@@ -321,7 +321,7 @@
       "TeamIndex": 3
     },
     {
-      "Name": "T.M. Opera O",
+      "Name": "T.M. Opera O (waltz)",
       "RunningStyleLabel": "Pace",
       "StyleOverlap": "None",
       "Distance": "Long",
@@ -508,8 +508,8 @@
     },
     {
       "Distance": "Medium",
-      "CurrentAce": "Mihono Bourbon",
-      "BestSupport": "Special Week",
+      "CurrentAce": "Mihono Bourbon (02)",
+      "BestSupport": "Special Week (summer)",
       "SuggestSwap": false,
       "AceTrimmedAverage": 19760,
       "BestSupportTrimmedAverage": 19300,

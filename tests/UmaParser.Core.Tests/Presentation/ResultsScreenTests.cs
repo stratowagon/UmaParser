@@ -39,14 +39,16 @@ public sealed class ResultsScreenTests
             out double min,
             out double max);
         Assert.True(heatOn);
+        UmaBuildIndex labels = UmaBuildIndex.FromTrials(batch.Trials.Values.ToList());
 
         for (int row = 0; row < table.Names.Count; row++)
         {
             ResultsGridRow gridRow = screen.Rows[row];
             bool ace = RosterGridLayout.IsAceRow(row);
             Assert.Equal(ace, gridRow.Cells[0].Bold);
-            Assert.Equal(table.Names[row], gridRow.Cells[0].Text);
-            Assert.Equal(table.Names[row], gridRow.Cells[0].Value);
+            string name = labels.Label(table.TrainedCharaIds[row]);
+            Assert.Equal(name, gridRow.Cells[0].Text);
+            Assert.Equal(name, gridRow.Cells[0].Value);
             Assert.Null(gridRow.Cells[0].Heat);
             Assert.Equal(RosterGridLayout.IsDefaultTeamBoundary(row), gridRow.IsTeamBoundary);
             Assert.All(gridRow.Cells.Skip(1), cell => Assert.False(cell.Bold));
@@ -81,6 +83,7 @@ public sealed class ResultsScreenTests
         Assert.Equal(consistency.Outliers.GetLength(1), outliers.GetLength(1));
 
         var files = batch.Trials.ToList();
+        UmaBuildIndex labels = UmaBuildIndex.FromTrials(trials);
         for (int file = 0; file < files.Count; file++)
         {
             Assert.Equal(ResultsFileHeader.FormatCompact(files[file].Key), screen.Columns[file].Header);
@@ -88,7 +91,7 @@ public sealed class ResultsScreenTests
             for (int row = 0; row < RosterGridLayout.RosterRowCount; row++)
             {
                 ResultsCell cell = screen.Rows[row].Cells[file];
-                string name = files[file].Value.RosterNames[row];
+                string name = labels.Label(files[file].Value.RosterTrainedCharaIds[row]);
                 Assert.Equal(name, cell.Text);
                 Assert.Equal(name, cell.Value);
                 Assert.Equal(consistency.Outliers[file, row], cell.Outlier);

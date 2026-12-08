@@ -79,7 +79,8 @@ public sealed class TracksViewModelTests
         var viewModel = new TracksViewModel();
         viewModel.Apply(batch, AllColumns);
 
-        Assert.Equal(TrackCellText.ConsistentUmas(viewModel.Umas.Count), viewModel.Summary);
+        Assert.Contains("builds across", viewModel.Summary);
+        Assert.Contains("files", viewModel.Summary);
         string pinned = viewModel.Summary;
         viewModel.SelectedUma = viewModel.Umas[0];
         Assert.Equal(pinned, viewModel.Summary);

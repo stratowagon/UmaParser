@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
 string dbPath = args.FirstOrDefault(a => !a.StartsWith("-") && a.EndsWith(".mdb", StringComparison.OrdinalIgnoreCase))
@@ -19,6 +20,8 @@ if (!File.Exists(dbPath))
 
 var categories = new (int Id, string FieldName, MasterTextCategory Category)[]
 {
+    (4, "CardNames", MasterTextCategory.CardName),
+    (5, "OutfitTitles", MasterTextCategory.OutfitTitle),
     (6, "CharaShortNames", MasterTextCategory.CharaShortName),
     (35, "RaceTrackNames", MasterTextCategory.RaceTrackName),
 };
@@ -389,6 +392,8 @@ sb.AppendLine("internal static class EmbeddedMasterFallback");
 sb.AppendLine("{");
 sb.AppendLine("    public static void Apply(GameMasterCatalog catalog)");
 sb.AppendLine("    {");
+sb.AppendLine("        catalog.MergeSection(MasterTextCategory.CardName, CardNames);");
+sb.AppendLine("        catalog.MergeSection(MasterTextCategory.OutfitTitle, OutfitTitles);");
 sb.AppendLine("        catalog.MergeSection(MasterTextCategory.CharaShortName, CharaShortNames);");
 sb.AppendLine("        catalog.MergeSection(MasterTextCategory.RaceTrackName, RaceTrackNames);");
 sb.AppendLine("        catalog.MergeSkillEntries(Skills);");
@@ -511,6 +516,7 @@ sb.AppendLine("}");
 Directory.CreateDirectory(Path.GetDirectoryName(outPath)!);
 File.WriteAllText(outPath, sb.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 Console.WriteLine($"Wrote {outPath}");
+ReportMissingOutfitTags(connection, outPath);
 return 0;
 
 static string ToLiteral(string value) =>
@@ -531,8 +537,59 @@ static Dictionary<int, string> LoadTextSection(SqliteConnection connection, int 
     return result;
 }
 
+static void ReportMissingOutfitTags(SqliteConnection connection, string fallbackPath)
+{
+    string tagPath = Path.GetFullPath(Path.Combine(
+        Path.GetDirectoryName(fallbackPath)!,
+        "OutfitTags.json"));
+    var tagged = new HashSet<int>();
+    if (File.Exists(tagPath))
+    {
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(tagPath));
+        foreach (JsonProperty property in document.RootElement.EnumerateObject())
+        {
+            if (int.TryParse(property.Name, out int cardId))
+            {
+                tagged.Add(cardId);
+            }
+        }
+    }
+    else
+    {
+        Console.WriteLine($"Outfit tag file not found: {tagPath}");
+    }
+
+    Dictionary<int, string> titles = LoadTextSection(connection, 5);
+    Dictionary<int, string> shortNames = LoadTextSection(connection, 6);
+    int missing = 0;
+    Console.WriteLine("Card ids with a category 5 title and no outfit tag:");
+    foreach (KeyValuePair<int, string> title in titles.OrderBy(pair => pair.Key))
+    {
+        if (tagged.Contains(title.Key))
+        {
+            continue;
+        }
+
+        missing++;
+        int charaId = title.Key / 100;
+        if (!shortNames.TryGetValue(charaId, out string name) || string.IsNullOrEmpty(name))
+        {
+            name = "#" + charaId;
+        }
+        int variant = title.Key % 100;
+        string fallback = variant == 1 ? name : $"{name} ({variant:00})";
+        Console.WriteLine($"  {title.Key} {title.Value} → {fallback}");
+    }
+
+    Console.WriteLine(missing == 0
+        ? "Every category 5 card has a tag."
+        : $"{missing} card ids still use the fallback label.");
+}
+
 enum MasterTextCategory
 {
+    CardName,
+    OutfitTitle,
     CharaShortName,
     SkillName,
     RaceTrackName,

@@ -122,8 +122,10 @@ namespace UmaParser.Analysis
             }
 
             IReadOnlyList<int> ids = layout.RosterTrainedCharaIds;
+            UmaBuildIndex labels = UmaBuildIndex.FromTrials(trials);
+            IReadOnlyList<string> names = ids.Select(labels.Label).ToList();
             return Analyze(
-                layout.RosterNames,
+                names,
                 CategoryScoreMatrix.Build(trials, ids, (trial, id) => trial.UmaBaseScore(id)),
                 layout,
                 CategoryScoreMatrix.Build(trials, ids, (trial, id) => trial.UmaSkillBaseScore(id)),

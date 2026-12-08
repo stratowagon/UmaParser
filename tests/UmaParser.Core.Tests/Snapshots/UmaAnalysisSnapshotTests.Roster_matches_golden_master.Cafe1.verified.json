@@ -161,7 +161,7 @@
       "TeamIndex": 1
     },
     {
-      "Name": "Maruzensky",
+      "Name": "Maruzensky (stage)",
       "RunningStyleLabel": "Front",
       "StyleOverlap": "None",
       "Distance": "Mile",
@@ -193,7 +193,7 @@
       "TeamIndex": 1
     },
     {
-      "Name": "Mihono Bourbon",
+      "Name": "Mihono Bourbon (02)",
       "RunningStyleLabel": "Front",
       "StyleOverlap": "None",
       "Distance": "Medium",
@@ -257,7 +257,7 @@
       "TeamIndex": 2
     },
     {
-      "Name": "Special Week",
+      "Name": "Special Week (summer)",
       "RunningStyleLabel": "Late",
       "StyleOverlap": "None",
       "Distance": "Medium",
@@ -508,7 +508,7 @@
     },
     {
       "Distance": "Medium",
-      "CurrentAce": "Mihono Bourbon",
+      "CurrentAce": "Mihono Bourbon (02)",
       "BestSupport": "Agnes Tachyon",
       "SuggestSwap": true,
       "AceTrimmedAverage": 17700,
@@ -516,7 +516,7 @@
       "SwapDelta": 1600,
       "SwapDeltaPercent": 9.039548,
       "IsWeakSuggestion": false,
-      "Note": "Consider Agnes Tachyon as ace (+1,600 trimmed base, 9% vs Mihono Bourbon)."
+      "Note": "Consider Agnes Tachyon as ace (+1,600 trimmed base, 9% vs Mihono Bourbon (02))."
     },
     {
       "Distance": "Long",

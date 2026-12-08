@@ -12,6 +12,8 @@ internal static class MasterDbReader
     /// <summary>Categories loaded from <c>master.mdb</c> on refresh. Extend when new features need more tables.</summary>
     public static readonly MasterTextCategory[] LoadedTextCategories =
     [
+        MasterTextCategory.CardName,
+        MasterTextCategory.OutfitTitle,
         MasterTextCategory.CharaShortName,
         MasterTextCategory.SkillName,
         MasterTextCategory.TeamTrialsScoreType,

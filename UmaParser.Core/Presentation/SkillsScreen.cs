@@ -1,5 +1,6 @@
 using UmaParser.Analysis;
 using UmaParser.Import;
+using UmaParser.MasterData;
 using UmaParser.ObjectModel;
 using UmaParser.Settings;
 
@@ -10,6 +11,12 @@ public sealed class SkillsUmaOption
 {
     public required int TrainedCharaId { get; init; }
     public required string Name { get; init; }
+
+    /// <summary>Grade, stats, and the other facts that tell two builds of one outfit apart.</summary>
+    public string Detail { get; init; } = "";
+
+    /// <summary>Team Trials files this trained id appears in. 0 for a single-race option.</summary>
+    public int FileCount { get; init; }
 
     /// <summary>Set for Champions Meet, Room Match, and Practice. Null for Team Trials.</summary>
     public UmaIdentity? Identity { get; init; }
@@ -102,41 +109,36 @@ public sealed class SkillsScreen
                     return Empty;
                 }
 
-                List<SkillsUmaOption> umas = RosterListing.FromTrial(trials[0])
-                    .Select(entry => new SkillsUmaOption
-                    {
-                        TrainedCharaId = entry.TrainedCharaId,
-                        Name = entry.Name,
-                    })
+                UmaBuildIndex labels = UmaBuildIndex.FromTrials(trials);
+                List<SkillsUmaOption> umas = trials[0].RosterTrainedCharaIds
+                    .Select(id => Option(labels, id))
                     .ToList();
                 return Build(umas, 0, trials, Array.Empty<SingleRaceParticipants>(), preferences, teamTrial: true, pinnedSummary: null);
             }
             case TeamTrialBatchKind.RosterMismatch:
             {
                 List<TeamTrialResult> trials = CopyTrials(batch);
-                RosterConsistencyReport consistency = RosterConsistencyAnalyzer.Analyze(trials);
-                List<SkillsUmaOption> umas = consistency.StableCore
-                    .Select(uma => new SkillsUmaOption
-                    {
-                        TrainedCharaId = uma.TrainedCharaId,
-                        Name = uma.DisplayName,
-                    })
+                UmaBuildIndex labels = UmaBuildIndex.FromTrials(trials);
+                List<SkillsUmaOption> umas = labels.IdsInFirstSeenOrder
+                    .Select(id => Option(labels, id, placed: true))
                     .ToList();
-                string pinned = umas.Count > 0
-                    ? $"{umas.Count} consistent uma(s) across all {trials.Count} files (same team + style; position within team may vary)."
-                    : "No umas are consistent (same team position + style) across all files.";
+                string pinned = BuildCoverageText.Summary(
+                    umas.Select(uma => (uma.Name, uma.FileCount)).ToList(),
+                    trials.Count);
                 int index = umas.Count > 0 ? 0 : -1;
                 return Build(umas, index, trials, Array.Empty<SingleRaceParticipants>(), preferences, teamTrial: true, pinnedSummary: pinned);
             }
             case TeamTrialBatchKind.MixedOrNonTT:
             {
                 NonTeamTrialLoad load = singleRaceLoad ?? NonTeamTrialLoad.Collect(batch.SingleRaceImports);
+                IReadOnlyList<string> names = OutfitName.LabelAll(load.Identities);
                 List<SkillsUmaOption> umas = load.Identities
-                    .Select(identity => new SkillsUmaOption
+                    .Select((identity, index) => new SkillsUmaOption
                     {
                         TrainedCharaId = identity.TrainedCharaId,
-                        Name = identity.GetDisplayName(),
+                        Name = names[index],
                         Identity = identity,
+                        Detail = names[index],
                     })
                     .ToList();
                 string pinned = umas.Count > 0
@@ -270,7 +272,7 @@ public sealed class SkillsScreen
         return new SkillsScreen(
             umas,
             index,
-            pinnedSummary ?? FormatReport(report),
+            pinnedSummary ?? ReportSummary(uma, trials.Count, FormatReport(report)),
             rows,
             columns,
             report,
@@ -278,6 +280,35 @@ public sealed class SkillsScreen
             races,
             preferences,
             teamTrial);
+    }
+
+    private static SkillsUmaOption Option(UmaBuildIndex labels, int trainedCharaId, bool placed = false)
+    {
+        if (!labels.TryGet(trainedCharaId, out UmaBuildInfo? info))
+        {
+            return new SkillsUmaOption { TrainedCharaId = trainedCharaId, Name = $"#{trainedCharaId}" };
+        }
+
+        return new SkillsUmaOption
+        {
+            TrainedCharaId = trainedCharaId,
+            Name = placed ? info.PlacedName : info.Label,
+            Detail = info.Tooltip(),
+            FileCount = info.FileCount,
+        };
+    }
+
+    /// <summary>
+    /// After the user picks a build that is not in every file, keep that file count on the report line.
+    /// </summary>
+    private static string ReportSummary(SkillsUmaOption uma, int fileCount, string report)
+    {
+        if (fileCount > 0 && uma.FileCount > 0 && uma.FileCount < fileCount)
+        {
+            return $"{uma.FileCount} of {fileCount} files. {report}";
+        }
+
+        return report;
     }
 
     private static SkillActivationReport? TryAnalyze(

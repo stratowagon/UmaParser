@@ -9,6 +9,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="MasterData/OutfitTags.json">
+      <LogicalName>UmaParser.MasterData.OutfitTags.json</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="UmaParser.Core.Desktop" />
     <InternalsVisibleTo Include="UmaParser.Wpf" />
     <InternalsVisibleTo Include="SkillProbe" />
