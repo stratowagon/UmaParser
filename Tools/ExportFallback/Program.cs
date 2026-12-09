@@ -1,5 +1,6 @@
 ﻿using System.Text;
 using Microsoft.Data.Sqlite;
+using UmaParser.MasterData;
 
 string dbPath = args.FirstOrDefault(a => !a.StartsWith("-") && a.EndsWith(".mdb", StringComparison.OrdinalIgnoreCase))
     ?? Path.Combine(
@@ -17,10 +18,10 @@ if (!File.Exists(dbPath))
     return 1;
 }
 
-var categories = new (int Id, string FieldName, MasterTextCategory Category)[]
+var categories = new (int Id, string FieldName)[]
 {
-    (6, "CharaShortNames", MasterTextCategory.CharaShortName),
-    (35, "RaceTrackNames", MasterTextCategory.RaceTrackName),
+    (6, "CharaShortNames"),
+    (35, "RaceTrackNames"),
 };
 
 using var connection = new SqliteConnection($"Data Source={dbPath};Mode=ReadOnly");
@@ -389,6 +390,8 @@ sb.AppendLine("internal static class EmbeddedMasterFallback");
 sb.AppendLine("{");
 sb.AppendLine("    public static void Apply(GameMasterCatalog catalog)");
 sb.AppendLine("    {");
+sb.AppendLine("        catalog.MergeSection(MasterTextCategory.CardName, Outfits.Select(pair => new KeyValuePair<int, string>(pair.Key, pair.Value.CardName)));");
+sb.AppendLine("        catalog.MergeSection(MasterTextCategory.OutfitTitle, Outfits.Select(pair => new KeyValuePair<int, string>(pair.Key, pair.Value.OutfitTitle)));");
 sb.AppendLine("        catalog.MergeSection(MasterTextCategory.CharaShortName, CharaShortNames);");
 sb.AppendLine("        catalog.MergeSection(MasterTextCategory.RaceTrackName, RaceTrackNames);");
 sb.AppendLine("        catalog.MergeSkillEntries(Skills);");
@@ -399,7 +402,25 @@ sb.AppendLine();
 sb.AppendLine("    #region Embedded fallback dictionaries");
 sb.AppendLine();
 
-foreach (var (id, fieldName, _) in categories)
+Dictionary<int, string> cardNames = LoadTextSection(connection, 4);
+Dictionary<int, string> outfitTitles = LoadTextSection(connection, 5);
+Dictionary<int, string> shortNames = LoadTextSection(connection, 6);
+sb.AppendLine("    // Card id → character id (first four digits), full card name (category 4), outfit title (category 5).");
+sb.AppendLine("    // Short character names stay in CharaShortNames.");
+sb.AppendLine("    private static readonly Dictionary<int, OutfitRecord> Outfits = new()");
+sb.AppendLine("    {");
+foreach (int cardId in cardNames.Keys.Union(outfitTitles.Keys).OrderBy(id => id))
+{
+    string cardName = cardNames.TryGetValue(cardId, out var fullName) ? fullName : string.Empty;
+    string outfitTitle = outfitTitles.TryGetValue(cardId, out var title) ? title : string.Empty;
+    int charaId = cardId / 100;
+    sb.AppendLine($"        {{ {cardId}, new OutfitRecord({charaId}, {ToLiteral(cardName)}, {ToLiteral(outfitTitle)}) }},");
+}
+
+sb.AppendLine("    };");
+sb.AppendLine();
+
+foreach (var (id, fieldName) in categories)
 {
     sb.AppendLine($"    private static readonly Dictionary<int, string> {fieldName} = new()");
     sb.AppendLine("    {");
@@ -511,6 +532,33 @@ sb.AppendLine("}");
 Directory.CreateDirectory(Path.GetDirectoryName(outPath)!);
 File.WriteAllText(outPath, sb.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 Console.WriteLine($"Wrote {outPath}");
+
+var nickCards = new List<OutfitNicknameCard>();
+foreach (int cardId in cardNames.Keys.Union(outfitTitles.Keys).OrderBy(id => id))
+{
+    if (cardId % 100 == 1)
+    {
+        continue;
+    }
+
+    string shortName = shortNames.TryGetValue(cardId / 100, out var name) ? name : string.Empty;
+    string cardName = cardNames.TryGetValue(cardId, out var fullName) ? fullName : string.Empty;
+    string outfitTitle = outfitTitles.TryGetValue(cardId, out var title) ? title : string.Empty;
+    nickCards.Add(new OutfitNicknameCard(cardId, shortName, cardName, outfitTitle));
+}
+
+string nickPath = Path.Combine(Path.GetDirectoryName(outPath)!, "OutfitNicknames.cs");
+try
+{
+    OutfitNicknameSyncResult nick = OutfitNicknameSync.UpdateFile(nickPath, nickCards);
+    Console.WriteLine($"Outfit nicknames: {nick.CustomKept} custom, {nick.Placeholders} placeholders ({nick.Added} new) → {nickPath}");
+}
+catch (InvalidDataException ex)
+{
+    Console.Error.WriteLine(ex.Message);
+    return 1;
+}
+
 return 0;
 
 static string ToLiteral(string value) =>
@@ -531,11 +579,3 @@ static Dictionary<int, string> LoadTextSection(SqliteConnection connection, int 
     return result;
 }
 
-enum MasterTextCategory
-{
-    CharaShortName,
-    SkillName,
-    RaceTrackName,
-    TeamTrialsScoreType,
-    TeamTrialsScoreDesc,
-}

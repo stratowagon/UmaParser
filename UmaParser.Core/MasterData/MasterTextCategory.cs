@@ -6,6 +6,12 @@
 /// </summary>
 internal enum MasterTextCategory
 {
+    /// <summary>Full card name, outfit title plus character (category 4). Index = card id.</summary>
+    CardName = 4,
+
+    /// <summary>Outfit title, usually in brackets (category 5). Index = card id.</summary>
+    OutfitTitle = 5,
+
     /// <summary>Short uma name without variation title (category 6). Index = chara id.</summary>
     CharaShortName = 6,
 

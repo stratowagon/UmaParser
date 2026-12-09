@@ -1,4 +1,5 @@
 using UmaParser.Analysis;
+using UmaParser.MasterData;
 using UmaParser.Core.Tests.TestSupport;
 using UmaParser.Import;
 using UmaParser.Presentation;
@@ -21,8 +22,9 @@ public sealed class SkillsScreenTests
         TeamTrialBatch batch = TrialSets.Build("TT-K0");
         SkillsScreen screen = SkillsScreen.Load(batch, AllColumns);
 
+        UmaBuildIndex labels = UmaBuildIndex.FromTrials(batch.Trials.Values.ToList());
         Assert.Equal(
-            RosterListing.FromTrial(batch.Trials.Values.First()).Select(uma => uma.Name),
+            batch.Trials.Values.First().RosterTrainedCharaIds.Select(labels.Label),
             screen.Umas.Select(uma => uma.Name));
         Assert.Equal(15, screen.Umas.Count);
         Assert.Equal(0, screen.SelectedIndex);
@@ -50,17 +52,22 @@ public sealed class SkillsScreenTests
     public void Mismatch_keeps_the_stable_core_and_pins_the_load_summary_until_the_uma_changes()
     {
         TeamTrialBatch batch = TrialSets.Build("TT-Mismatch");
-        RosterConsistencyReport consistency = RosterConsistencyAnalyzer.Analyze(batch);
         SkillsScreen screen = SkillsScreen.Load(batch, AllColumns);
+        UmaBuildIndex labels = UmaBuildIndex.FromTrials(batch.Trials.Values.ToList());
 
-        Assert.Equal(consistency.StableCore.Select(uma => uma.DisplayName), screen.Umas.Select(uma => uma.Name));
-        Assert.Contains("consistent uma(s)", screen.Summary);
+        Assert.Equal(labels.IdsInFirstSeenOrder, screen.Umas.Select(uma => uma.TrainedCharaId));
+        Assert.Contains(screen.Umas, uma => uma.TrainedCharaId == 1017);
+        Assert.Contains(screen.Umas, uma => uma.TrainedCharaId == 1792);
+        Assert.Contains(" of ", screen.Summary);
+        Assert.DoesNotContain("builds across", screen.Summary);
         Assert.DoesNotContain("Click column headers", screen.Summary);
         Assert.NotEmpty(screen.Rows);
         Assert.Same(screen, screen.Select(0));
 
         SkillsScreen changed = screen.Select(1);
-        Assert.Contains("Click column headers", changed.Summary);
+        Assert.Contains(" of ", changed.Summary);
+        Assert.DoesNotContain("builds across", changed.Summary);
+        Assert.NotEqual(screen.Summary, changed.Summary);
         Assert.Equal(screen.Umas[1].Name, changed.Report!.UmaName);
     }
 
@@ -78,7 +85,7 @@ public sealed class SkillsScreenTests
 
         Assert.Equal(TeamTrialBatchKind.MixedOrNonTT, batch.Kind);
         Assert.False(screen.IsTeamTrial);
-        Assert.Equal(load.Identities.Select(identity => identity.GetDisplayName()), screen.Umas.Select(uma => uma.Name));
+        Assert.Equal(OutfitName.LabelAll(load.Identities), screen.Umas.Select(uma => uma.Name));
         Assert.True(screen.Umas.Count > 1);
         Assert.DoesNotContain(screen.Columns, column => column.Id == GridColumnIds.Skills.PtsRace);
         Assert.Contains("local player uma(s)", screen.Summary);

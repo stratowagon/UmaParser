@@ -161,7 +161,7 @@
       "TeamIndex": 1
     },
     {
-      "Name": "Maruzensky",
+      "Name": "Maruzensky (Summer)",
       "RunningStyleLabel": "Front",
       "StyleOverlap": "None",
       "Distance": "Mile",
@@ -193,7 +193,7 @@
       "TeamIndex": 1
     },
     {
-      "Name": "Oguri Cap",
+      "Name": "Oguri Cap (Christmas)",
       "RunningStyleLabel": "Pace",
       "StyleOverlap": "None",
       "Distance": "Medium",
@@ -225,7 +225,7 @@
       "TeamIndex": 2
     },
     {
-      "Name": "Mihono Bourbon",
+      "Name": "Mihono Bourbon (Valentine)",
       "RunningStyleLabel": "Front",
       "StyleOverlap": "None",
       "Distance": "Medium",
@@ -257,7 +257,7 @@
       "TeamIndex": 2
     },
     {
-      "Name": "Special Week",
+      "Name": "Special Week (Summer)",
       "RunningStyleLabel": "Late",
       "StyleOverlap": "None",
       "Distance": "Medium",
@@ -353,7 +353,7 @@
       "TeamIndex": 3
     },
     {
-      "Name": "Gold Ship",
+      "Name": "Gold Ship (Summer)",
       "RunningStyleLabel": "End",
       "StyleOverlap": "None",
       "Distance": "Long",
@@ -497,7 +497,7 @@
     {
       "Distance": "Mile",
       "CurrentAce": "Grass Wonder",
-      "BestSupport": "Maruzensky",
+      "BestSupport": "Maruzensky (Summer)",
       "SuggestSwap": false,
       "AceTrimmedAverage": 22747,
       "BestSupportTrimmedAverage": 21779,
@@ -508,8 +508,8 @@
     },
     {
       "Distance": "Medium",
-      "CurrentAce": "Oguri Cap",
-      "BestSupport": "Special Week",
+      "CurrentAce": "Oguri Cap (Christmas)",
+      "BestSupport": "Special Week (Summer)",
       "SuggestSwap": false,
       "AceTrimmedAverage": 23957,
       "BestSupportTrimmedAverage": 20621,
@@ -521,14 +521,14 @@
     {
       "Distance": "Long",
       "CurrentAce": "Kitasan Black",
-      "BestSupport": "Gold Ship",
+      "BestSupport": "Gold Ship (Summer)",
       "SuggestSwap": true,
       "AceTrimmedAverage": 22536,
       "BestSupportTrimmedAverage": 23786,
       "SwapDelta": 1250,
       "SwapDeltaPercent": 5.546681,
       "IsWeakSuggestion": false,
-      "Note": "Consider Gold Ship as ace (+1,250 trimmed base, 5.5% vs Kitasan Black)."
+      "Note": "Consider Gold Ship (Summer) as ace (+1,250 trimmed base, 5.5% vs Kitasan Black)."
     },
     {
       "Distance": "Dirt",

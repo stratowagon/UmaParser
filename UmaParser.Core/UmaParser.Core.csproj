@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="ExportFallback" />
     <InternalsVisibleTo Include="UmaParser.Core.Desktop" />
     <InternalsVisibleTo Include="UmaParser.Wpf" />
     <InternalsVisibleTo Include="SkillProbe" />

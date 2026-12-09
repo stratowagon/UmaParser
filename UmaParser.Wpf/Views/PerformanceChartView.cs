@@ -345,16 +345,17 @@ public sealed class PerformanceChartView : FrameworkElement
             dc.DrawRectangle(palette.CurrentLineup, null, new Rect(0, top + 2, 3, RowHeight - 4));
         }
 
+        const double nameLeft = 8;
         string rating = row.RankScore > 0
             ? " [" + row.RankScore.ToString("N0", CultureInfo.CurrentCulture) + "]"
             : "";
         FormattedText ratingText = LabelText(rating, 13, palette.Text);
         FormattedText name = LabelText(row.ShortName, 13, palette.Text);
-        double nameWidth = LabelWidth - ratingText.Width - 16;
+        double nameWidth = LabelWidth - ratingText.Width - nameLeft - 8;
         name.MaxTextWidth = Math.Max(24, nameWidth);
         name.Trimming = TextTrimming.CharacterEllipsis;
-        dc.DrawText(name, new Point(8, top + 2));
-        dc.DrawText(ratingText, new Point(8 + Math.Min(name.Width, name.MaxTextWidth), top + 2));
+        dc.DrawText(name, new Point(nameLeft, top + 2));
+        dc.DrawText(ratingText, new Point(nameLeft + Math.Min(name.Width, name.MaxTextWidth), top + 2));
 
         Brush raceBrush = row.SampleWarning switch
         {

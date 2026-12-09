@@ -161,7 +161,7 @@
       "TeamIndex": 1
     },
     {
-      "Name": "Maruzensky",
+      "Name": "Maruzensky (Summer)",
       "RunningStyleLabel": "Front",
       "StyleOverlap": "None",
       "Distance": "Mile",
@@ -193,7 +193,7 @@
       "TeamIndex": 1
     },
     {
-      "Name": "Mihono Bourbon",
+      "Name": "Mihono Bourbon (Valentine)",
       "RunningStyleLabel": "Front",
       "StyleOverlap": "None",
       "Distance": "Medium",
@@ -257,7 +257,7 @@
       "TeamIndex": 2
     },
     {
-      "Name": "Special Week",
+      "Name": "Special Week (Summer)",
       "RunningStyleLabel": "Late",
       "StyleOverlap": "None",
       "Distance": "Medium",
@@ -321,7 +321,7 @@
       "TeamIndex": 3
     },
     {
-      "Name": "T.M. Opera O",
+      "Name": "T.M. Opera O (New Years)",
       "RunningStyleLabel": "Pace",
       "StyleOverlap": "None",
       "Distance": "Long",
@@ -508,8 +508,8 @@
     },
     {
       "Distance": "Medium",
-      "CurrentAce": "Mihono Bourbon",
-      "BestSupport": "Special Week",
+      "CurrentAce": "Mihono Bourbon (Valentine)",
+      "BestSupport": "Special Week (Summer)",
       "SuggestSwap": false,
       "AceTrimmedAverage": 19760,
       "BestSupportTrimmedAverage": 19300,

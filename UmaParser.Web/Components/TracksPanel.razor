@@ -9,10 +9,10 @@ else
         {
             <label>
                 Uma
-                <select value="@Screen.SelectedIndex" @onchange="OnUma">
+                <select value="@Screen.SelectedIndex" @onchange="OnUma" title="@SelectedDetail">
                     @for (int i = 0; i < Screen.Umas.Count; i++)
                     {
-                        <option value="@i">@Screen.Umas[i].Name</option>
+                        <option value="@i" title="@Screen.Umas[i].Detail">@Screen.Umas[i].Name</option>
                     }
                 </select>
             </label>
@@ -61,6 +61,11 @@ else
             _shownTheme = Theme;
         }
     }
+
+    private string SelectedDetail =>
+        Screen.SelectedIndex >= 0 && Screen.SelectedIndex < Screen.Umas.Count
+            ? Screen.Umas[Screen.SelectedIndex].Detail
+            : "";
 
     private Task OnUma(ChangeEventArgs e)
     {

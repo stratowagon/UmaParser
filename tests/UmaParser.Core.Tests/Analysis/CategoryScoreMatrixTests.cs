@@ -71,7 +71,10 @@ public sealed class CategoryScoreMatrixTests
     {
         IReadOnlyList<TeamTrialResult> trials = TrialSets.Load("TT-K0");
         UmaAnalysisReport report = UmaAnalysisEngine.Analyze(trials);
-        Assert.Equal(trials[^1].RosterNames, report.Rows.Select(row => row.Name));
+        UmaBuildIndex labels = UmaBuildIndex.FromTrials(trials);
+        Assert.Equal(
+            trials[^1].RosterTrainedCharaIds.Select(labels.Label),
+            report.Rows.Select(row => row.Name));
         Assert.Equal(trials.Count, report.TrialCount);
     }
 }

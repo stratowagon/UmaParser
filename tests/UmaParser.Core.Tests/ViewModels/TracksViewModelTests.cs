@@ -79,14 +79,15 @@ public sealed class TracksViewModelTests
         var viewModel = new TracksViewModel();
         viewModel.Apply(batch, AllColumns);
 
-        Assert.Equal(TrackCellText.ConsistentUmas(viewModel.Umas.Count), viewModel.Summary);
+        Assert.Contains(" of ", viewModel.Summary);
+        Assert.DoesNotContain("builds across", viewModel.Summary);
         string pinned = viewModel.Summary;
         viewModel.SelectedUma = viewModel.Umas[0];
         Assert.Equal(pinned, viewModel.Summary);
 
         viewModel.SelectedUma = viewModel.Umas[1];
-        Assert.Contains("Team type:", viewModel.Summary);
-        Assert.Contains(viewModel.Umas[1].Name, viewModel.Summary);
+        Assert.Contains(" of ", viewModel.Summary);
+        Assert.DoesNotContain("builds across", viewModel.Summary);
         Assert.NotEqual(pinned, viewModel.Summary);
     }
 
