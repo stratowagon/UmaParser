@@ -30,6 +30,16 @@ public sealed class UmaBuildInfo
     public required int Rarity { get; init; }
     public required int Talent { get; init; }
 
+    /// <summary>Label plus running style, without the distance prefix. <c>Air Groove #1 (Late)</c>.</summary>
+    public string NameWithStyle
+    {
+        get
+        {
+            string style = StyleMixed ? "mixed" : RunningStyleNames.FormatRoster(RunningStyle);
+            return $"{Label} ({style})";
+        }
+    }
+
     /// <summary>Dropdown text for a mixed roster: distance, label, style.</summary>
     public string PlacedName
     {

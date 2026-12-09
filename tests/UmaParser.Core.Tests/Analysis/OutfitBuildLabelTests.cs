@@ -66,12 +66,17 @@ public sealed class OutfitBuildLabelTests
         SkillsScreen skills = SkillsScreen.Load(batch, new());
         Assert.Contains(skills.Umas, uma => uma.TrainedCharaId == 1017 && uma.Name == "Sprint: Air Groove #1 (Late)");
         Assert.Contains(skills.Umas, uma => uma.TrainedCharaId == 1792 && uma.Name == "Sprint: Air Groove #2 (Late)");
-        Assert.Contains("Sprint: Air Groove #1 (Late): 3 of 4 files.", skills.Summary);
-        Assert.Contains("Sprint: Air Groove #2 (Late): 1 of 4 files.", skills.Summary);
+        Assert.DoesNotContain("builds across", skills.Summary);
+        Assert.Contains(" of 4 files.", skills.Summary);
+        Assert.DoesNotContain("Sprint:", skills.Summary);
+        Assert.Contains("builds across", skills.SummaryToolTip);
+        Assert.Contains("Sprint: Air Groove #1 (Late): 3 of 4 files.", skills.SummaryToolTip);
+        Assert.Contains("Sprint: Air Groove #2 (Late): 1 of 4 files.", skills.SummaryToolTip);
 
         TracksScreen tracks = TracksScreen.Load(batch, new());
         Assert.Equal(skills.Umas.Select(uma => uma.TrainedCharaId), tracks.Umas.Select(uma => uma.TrainedCharaId));
-        Assert.Contains("Sprint: Air Groove #2 (Late): 1 of 4 files.", tracks.Summary);
+        Assert.Equal(skills.Summary, tracks.Summary);
+        Assert.Equal(skills.SummaryToolTip, tracks.SummaryToolTip);
 
         PerformanceChart chart = PerformanceChartEngine.Build(trials);
         List<int> ids = chart.Rows.Select(row => row.TrainedCharaId).ToList();

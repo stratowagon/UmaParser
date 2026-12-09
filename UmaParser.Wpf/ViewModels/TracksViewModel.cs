@@ -22,6 +22,7 @@ public sealed class TracksViewModel : ObservableObject
     private TracksScreen _screen = TracksScreen.Empty;
     private TracksUmaOption? _selectedUma;
     private string _summary = DropPrompt;
+    private string? _summaryToolTip;
     private bool _showing;
     private int _gridRevision;
 
@@ -38,6 +39,13 @@ public sealed class TracksViewModel : ObservableObject
     {
         get => _summary;
         private set => SetProperty(ref _summary, value);
+    }
+
+    /// <summary>Full per-build file list for the summary line. Empty when there is no list.</summary>
+    public string? SummaryToolTip
+    {
+        get => _summaryToolTip;
+        private set => SetProperty(ref _summaryToolTip, value);
     }
 
     /// <summary>Columns to build in the view. DataGrid columns are not in the visual tree, so the view creates them from this list.</summary>
@@ -133,6 +141,7 @@ public sealed class TracksViewModel : ObservableObject
             // A blank summary is real. WinForms clears the line when a non-TT drop has no local umas.
             // The drop hint is only the text set before the first Apply.
             Summary = screen.Summary;
+            SummaryToolTip = string.IsNullOrEmpty(screen.SummaryToolTip) ? null : screen.SummaryToolTip;
             VisibleColumns = screen.Columns;
             _gridRevision++;
             OnPropertyChanged(nameof(VisibleColumns));

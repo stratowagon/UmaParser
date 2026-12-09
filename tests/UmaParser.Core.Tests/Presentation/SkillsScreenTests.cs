@@ -58,13 +58,18 @@ public sealed class SkillsScreenTests
         Assert.Equal(labels.IdsInFirstSeenOrder, screen.Umas.Select(uma => uma.TrainedCharaId));
         Assert.Contains(screen.Umas, uma => uma.TrainedCharaId == 1017);
         Assert.Contains(screen.Umas, uma => uma.TrainedCharaId == 1792);
-        Assert.Contains("files", screen.Summary);
+        Assert.Contains(" of ", screen.Summary);
+        Assert.DoesNotContain("builds across", screen.Summary);
+        Assert.Contains("builds across", screen.SummaryToolTip);
         Assert.DoesNotContain("Click column headers", screen.Summary);
         Assert.NotEmpty(screen.Rows);
         Assert.Same(screen, screen.Select(0));
 
         SkillsScreen changed = screen.Select(1);
-        Assert.Contains("Click column headers", changed.Summary);
+        Assert.Contains(" of ", changed.Summary);
+        Assert.DoesNotContain("builds across", changed.Summary);
+        Assert.NotEqual(screen.Summary, changed.Summary);
+        Assert.Equal(screen.SummaryToolTip, changed.SummaryToolTip);
         Assert.Equal(screen.Umas[1].Name, changed.Report!.UmaName);
     }
 

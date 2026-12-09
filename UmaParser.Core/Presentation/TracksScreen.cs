@@ -18,6 +18,12 @@ public sealed class TracksUmaOption
     /// <summary>Team Trials files this trained id appears in. 0 for a single-race option.</summary>
     public int FileCount { get; init; }
 
+    /// <summary>
+    /// One line for a mixed roster: <c>Air Groove #1 (Late): 3 of 4 files.</c>
+    /// Empty unless this option is from a roster mismatch.
+    /// </summary>
+    public string CoverageLine { get; init; } = "";
+
     /// <summary>Set for Champions Meet, Room Match, and Practice. Null for Team Trials.</summary>
     public UmaIdentity? Identity { get; init; }
 
@@ -30,9 +36,9 @@ public sealed class TracksUmaOption
 /// the grid rows (including the total row), the visible columns, and the summary line.
 /// The WinForms form and the WPF <c>TracksViewModel</c> both display this. They do not
 /// decide the list themselves.
-/// A roster mismatch keeps the "consistent uma(s)" summary until the user picks a
-/// different uma. Champions Meet, Room Match, and Practice show the per-uma report
-/// line immediately. That is what the WinForms Tracks tab does. Skills pins a sentence
+/// A roster mismatch shows one file-count line for the selected build. The full list is
+/// <see cref="SummaryToolTip"/>. Champions Meet, Room Match, and Practice show the per-uma
+/// report line immediately. That is what the WinForms Tracks tab does. Skills pins a sentence
 /// for those single-race files too. Tracks does not.
 /// </summary>
 public sealed class TracksScreen
@@ -46,6 +52,7 @@ public sealed class TracksScreen
         IReadOnlyList<TracksUmaOption> umas,
         int selectedIndex,
         string summary,
+        string summaryToolTip,
         IReadOnlyList<TracksRow> rows,
         IReadOnlyList<TracksGridRow> gridRows,
         IReadOnlyList<GridColumnDefinition<TracksRow>> columns,
@@ -59,6 +66,7 @@ public sealed class TracksScreen
         Umas = umas;
         SelectedIndex = selectedIndex;
         Summary = summary;
+        SummaryToolTip = summaryToolTip;
         Rows = rows;
         GridRows = gridRows;
         Columns = columns;
@@ -73,6 +81,9 @@ public sealed class TracksScreen
     public IReadOnlyList<TracksUmaOption> Umas { get; }
     public int SelectedIndex { get; }
     public string Summary { get; }
+
+    /// <summary>Full per-build file list. Shown as the tooltip on <see cref="Summary"/>.</summary>
+    public string SummaryToolTip { get; }
 
     /// <summary>Track rows in analyzer order: course name, then distance. The total row is not included.</summary>
     public IReadOnlyList<TracksRow> Rows { get; }
@@ -96,6 +107,7 @@ public sealed class TracksScreen
         Array.Empty<TracksUmaOption>(),
         selectedIndex: -1,
         summary: "",
+        summaryToolTip: "",
         rows: Array.Empty<TracksRow>(),
         gridRows: Array.Empty<TracksGridRow>(),
         columns: Array.Empty<GridColumnDefinition<TracksRow>>(),
@@ -139,13 +151,21 @@ public sealed class TracksScreen
                 List<TeamTrialResult> trials = CopyTrials(batch);
                 UmaBuildIndex labels = UmaBuildIndex.FromTrials(trials);
                 List<TracksUmaOption> umas = labels.IdsInFirstSeenOrder
-                    .Select(id => Option(labels, id, placed: true))
+                    .Select(id => Option(labels, id, trials.Count, placed: true))
                     .ToList();
-                string pinned = BuildCoverageText.Summary(
-                    umas.Select(uma => (uma.Name, uma.FileCount)).ToList(),
-                    trials.Count);
+                var coverage = umas.Select(uma => (uma.Name, uma.FileCount)).ToList();
+                string detail = BuildCoverageText.Detail(coverage, trials.Count);
                 int index = umas.Count > 0 ? 0 : -1;
-                return Build(umas, index, trials, Array.Empty<SingleRaceParticipants>(), preferences, teamTrial: true, pinnedSummary: pinned);
+                string? pinned = index < 0 ? "No umas found in the loaded Team Trials files." : null;
+                return Build(
+                    umas,
+                    index,
+                    trials,
+                    Array.Empty<SingleRaceParticipants>(),
+                    preferences,
+                    teamTrial: true,
+                    pinnedSummary: pinned,
+                    summaryToolTip: detail);
             }
             case TeamTrialBatchKind.MixedOrNonTT:
             {
@@ -186,7 +206,7 @@ public sealed class TracksScreen
             return this;
         }
 
-        return Build(Umas, index, _trials, _races, _preferences, _teamTrial, pinnedSummary: null);
+        return Build(Umas, index, _trials, _races, _preferences, _teamTrial, pinnedSummary: null, summaryToolTip: SummaryToolTip);
     }
 
     /// <summary>
@@ -202,6 +222,7 @@ public sealed class TracksScreen
                 Umas,
                 SelectedIndex,
                 Summary,
+                SummaryToolTip,
                 Rows,
                 GridRows,
                 Columns,
@@ -220,10 +241,14 @@ public sealed class TracksScreen
             ? TracksTotals.Compute(Report.Rows, _teamTrial)
             : null;
         IReadOnlyList<TracksGridRow> gridRows = TracksGridRows.Build(Report.Rows, _teamTrial);
+        string summary = !string.IsNullOrEmpty(Umas[SelectedIndex].CoverageLine)
+            ? Umas[SelectedIndex].CoverageLine
+            : TrackCellText.Report(Report);
         return new TracksScreen(
             Umas,
             SelectedIndex,
-            TrackCellText.Report(Report),
+            summary,
+            SummaryToolTip,
             Report.Rows,
             gridRows,
             columns,
@@ -242,7 +267,8 @@ public sealed class TracksScreen
         IReadOnlyList<SingleRaceParticipants> races,
         GridColumnGridPreferences preferences,
         bool teamTrial,
-        string? pinnedSummary)
+        string? pinnedSummary,
+        string summaryToolTip = "")
     {
         if (index < 0 || index >= umas.Count)
         {
@@ -250,6 +276,7 @@ public sealed class TracksScreen
                 umas,
                 -1,
                 pinnedSummary ?? "",
+                summaryToolTip,
                 Array.Empty<TracksRow>(),
                 Array.Empty<TracksGridRow>(),
                 Array.Empty<GridColumnDefinition<TracksRow>>(),
@@ -268,7 +295,8 @@ public sealed class TracksScreen
             return new TracksScreen(
                 umas,
                 index,
-                pinnedSummary ?? UnavailableSummary(uma, races),
+                CoverageOr(uma, pinnedSummary) ?? UnavailableSummary(uma, races),
+                summaryToolTip,
                 Array.Empty<TracksRow>(),
                 Array.Empty<TracksGridRow>(),
                 Array.Empty<GridColumnDefinition<TracksRow>>(),
@@ -291,7 +319,8 @@ public sealed class TracksScreen
         return new TracksScreen(
             umas,
             index,
-            pinnedSummary ?? ReportSummary(uma, trials.Count, TrackCellText.Report(report)),
+            CoverageOr(uma, pinnedSummary) ?? ReportSummary(uma, trials.Count, TrackCellText.Report(report)),
+            summaryToolTip,
             report.Rows,
             gridRows,
             columns,
@@ -344,7 +373,10 @@ public sealed class TracksScreen
         return TrackCellText.Unavailable(uma.Name);
     }
 
-    private static TracksUmaOption Option(UmaBuildIndex labels, int trainedCharaId, bool placed = false)
+    private static string? CoverageOr(TracksUmaOption uma, string? pinnedSummary) =>
+        !string.IsNullOrEmpty(uma.CoverageLine) ? uma.CoverageLine : pinnedSummary;
+
+    private static TracksUmaOption Option(UmaBuildIndex labels, int trainedCharaId, int fileCount = 0, bool placed = false)
     {
         if (!labels.TryGet(trainedCharaId, out UmaBuildInfo? info))
         {
@@ -357,6 +389,9 @@ public sealed class TracksScreen
             Name = placed ? info.PlacedName : info.Label,
             Detail = info.Tooltip(),
             FileCount = info.FileCount,
+            CoverageLine = placed && fileCount > 0
+                ? BuildCoverageText.Selected(info.NameWithStyle, info.FileCount, fileCount)
+                : "",
         };
     }
 

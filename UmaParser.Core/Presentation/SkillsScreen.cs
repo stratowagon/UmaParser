@@ -18,6 +18,12 @@ public sealed class SkillsUmaOption
     /// <summary>Team Trials files this trained id appears in. 0 for a single-race option.</summary>
     public int FileCount { get; init; }
 
+    /// <summary>
+    /// One line for a mixed roster: <c>Air Groove #1 (Late): 3 of 4 files.</c>
+    /// Empty unless this option is from a roster mismatch.
+    /// </summary>
+    public string CoverageLine { get; init; } = "";
+
     /// <summary>Set for Champions Meet, Room Match, and Practice. Null for Team Trials.</summary>
     public UmaIdentity? Identity { get; init; }
 
@@ -42,6 +48,7 @@ public sealed class SkillsScreen
         IReadOnlyList<SkillsUmaOption> umas,
         int selectedIndex,
         string summary,
+        string summaryToolTip,
         IReadOnlyList<SkillActivationRow> rows,
         IReadOnlyList<GridColumnDefinition<SkillActivationRow>> columns,
         SkillActivationReport? report,
@@ -53,6 +60,7 @@ public sealed class SkillsScreen
         Umas = umas;
         SelectedIndex = selectedIndex;
         Summary = summary;
+        SummaryToolTip = summaryToolTip;
         Rows = rows;
         Columns = columns;
         Report = report;
@@ -65,6 +73,9 @@ public sealed class SkillsScreen
     public IReadOnlyList<SkillsUmaOption> Umas { get; }
     public int SelectedIndex { get; }
     public string Summary { get; }
+
+    /// <summary>Full per-build file list. Shown as the tooltip on <see cref="Summary"/>.</summary>
+    public string SummaryToolTip { get; }
 
     /// <summary>Rows in the same order as the WinForms default header sort.</summary>
     public IReadOnlyList<SkillActivationRow> Rows { get; }
@@ -79,6 +90,7 @@ public sealed class SkillsScreen
         Array.Empty<SkillsUmaOption>(),
         selectedIndex: -1,
         summary: "",
+        summaryToolTip: "",
         rows: Array.Empty<SkillActivationRow>(),
         columns: Array.Empty<GridColumnDefinition<SkillActivationRow>>(),
         report: null,
@@ -120,13 +132,21 @@ public sealed class SkillsScreen
                 List<TeamTrialResult> trials = CopyTrials(batch);
                 UmaBuildIndex labels = UmaBuildIndex.FromTrials(trials);
                 List<SkillsUmaOption> umas = labels.IdsInFirstSeenOrder
-                    .Select(id => Option(labels, id, placed: true))
+                    .Select(id => Option(labels, id, trials.Count, placed: true))
                     .ToList();
-                string pinned = BuildCoverageText.Summary(
-                    umas.Select(uma => (uma.Name, uma.FileCount)).ToList(),
-                    trials.Count);
+                var coverage = umas.Select(uma => (uma.Name, uma.FileCount)).ToList();
+                string detail = BuildCoverageText.Detail(coverage, trials.Count);
                 int index = umas.Count > 0 ? 0 : -1;
-                return Build(umas, index, trials, Array.Empty<SingleRaceParticipants>(), preferences, teamTrial: true, pinnedSummary: pinned);
+                string? pinned = index < 0 ? "No umas found in the loaded Team Trials files." : null;
+                return Build(
+                    umas,
+                    index,
+                    trials,
+                    Array.Empty<SingleRaceParticipants>(),
+                    preferences,
+                    teamTrial: true,
+                    pinnedSummary: pinned,
+                    summaryToolTip: detail);
             }
             case TeamTrialBatchKind.MixedOrNonTT:
             {
@@ -170,7 +190,7 @@ public sealed class SkillsScreen
             return this;
         }
 
-        return Build(Umas, index, _trials, _races, _preferences, _teamTrial, pinnedSummary: null);
+        return Build(Umas, index, _trials, _races, _preferences, _teamTrial, pinnedSummary: null, summaryToolTip: SummaryToolTip);
     }
 
     /// <summary>
@@ -186,6 +206,7 @@ public sealed class SkillsScreen
                 Umas,
                 SelectedIndex,
                 Summary,
+                SummaryToolTip,
                 Rows,
                 Columns,
                 Report,
@@ -204,10 +225,14 @@ public sealed class SkillsScreen
             GridColumnLayout.ResolveEffectiveColumns(SkillsColumnSet.All, preferences, context);
         bool pointsVisible = columns.Any(column => column.Id == GridColumnIds.Skills.PtsRace);
         List<SkillActivationRow> rows = SortRows(Report.Rows, pointsVisible);
+        string summary = !string.IsNullOrEmpty(Umas[SelectedIndex].CoverageLine)
+            ? Umas[SelectedIndex].CoverageLine
+            : FormatReport(Report);
         return new SkillsScreen(
             Umas,
             SelectedIndex,
-            FormatReport(Report),
+            summary,
+            SummaryToolTip,
             rows,
             columns,
             Report,
@@ -224,7 +249,8 @@ public sealed class SkillsScreen
         IReadOnlyList<SingleRaceParticipants> races,
         GridColumnGridPreferences preferences,
         bool teamTrial,
-        string? pinnedSummary)
+        string? pinnedSummary,
+        string summaryToolTip = "")
     {
         if (index < 0 || index >= umas.Count)
         {
@@ -232,6 +258,7 @@ public sealed class SkillsScreen
                 umas,
                 -1,
                 pinnedSummary ?? "",
+                summaryToolTip,
                 Array.Empty<SkillActivationRow>(),
                 Array.Empty<GridColumnDefinition<SkillActivationRow>>(),
                 null,
@@ -245,11 +272,12 @@ public sealed class SkillsScreen
         SkillActivationReport? report = TryAnalyze(uma, trials, races, teamTrial);
         if (report == null)
         {
-            string summary = pinnedSummary ?? UnavailableSummary(uma, races);
+            string summary = CoverageOr(uma, pinnedSummary) ?? UnavailableSummary(uma, races);
             return new SkillsScreen(
                 umas,
                 index,
                 summary,
+                summaryToolTip,
                 Array.Empty<SkillActivationRow>(),
                 Array.Empty<GridColumnDefinition<SkillActivationRow>>(),
                 null,
@@ -272,7 +300,8 @@ public sealed class SkillsScreen
         return new SkillsScreen(
             umas,
             index,
-            pinnedSummary ?? ReportSummary(uma, trials.Count, FormatReport(report)),
+            CoverageOr(uma, pinnedSummary) ?? ReportSummary(uma, trials.Count, FormatReport(report)),
+            summaryToolTip,
             rows,
             columns,
             report,
@@ -282,7 +311,11 @@ public sealed class SkillsScreen
             teamTrial);
     }
 
-    private static SkillsUmaOption Option(UmaBuildIndex labels, int trainedCharaId, bool placed = false)
+    /// <summary>The selected build's file line, when this drop is a roster mismatch. Otherwise the caller's text.</summary>
+    private static string? CoverageOr(SkillsUmaOption uma, string? pinnedSummary) =>
+        !string.IsNullOrEmpty(uma.CoverageLine) ? uma.CoverageLine : pinnedSummary;
+
+    private static SkillsUmaOption Option(UmaBuildIndex labels, int trainedCharaId, int fileCount = 0, bool placed = false)
     {
         if (!labels.TryGet(trainedCharaId, out UmaBuildInfo? info))
         {
@@ -295,6 +328,9 @@ public sealed class SkillsScreen
             Name = placed ? info.PlacedName : info.Label,
             Detail = info.Tooltip(),
             FileCount = info.FileCount,
+            CoverageLine = placed && fileCount > 0
+                ? BuildCoverageText.Selected(info.NameWithStyle, info.FileCount, fileCount)
+                : "",
         };
     }
 

@@ -79,17 +79,21 @@ public sealed class TracksScreenTests
         UmaBuildIndex labels = UmaBuildIndex.FromTrials(batch.Trials.Values.ToList());
 
         Assert.Equal(labels.IdsInFirstSeenOrder, screen.Umas.Select(uma => uma.TrainedCharaId));
-        Assert.Contains("files", screen.Summary);
+        Assert.Contains(" of ", screen.Summary);
+        Assert.DoesNotContain("builds across", screen.Summary);
+        Assert.Contains("builds across", screen.SummaryToolTip);
         Assert.DoesNotContain("Team type:", screen.Summary);
         Assert.NotEmpty(screen.Rows);
         Assert.True(screen.GridRows[^1].IsFooter);
         Assert.Same(screen, screen.Select(0));
 
         TracksScreen changed = screen.Select(1);
-        Assert.Contains("Team type:", changed.Summary);
+        Assert.Contains(" of ", changed.Summary);
+        Assert.DoesNotContain("builds across", changed.Summary);
+        Assert.NotEqual(screen.Summary, changed.Summary);
+        Assert.Equal(screen.SummaryToolTip, changed.SummaryToolTip);
+        Assert.Contains("Team type:", TrackCellText.Report(changed.Report!));
         Assert.Equal(screen.Umas[1].Name, changed.Report!.UmaName);
-        Assert.Contains(TrackCellText.Report(changed.Report), changed.Summary);
-        Assert.Contains("files.", changed.Summary);
     }
 
     [Fact]
