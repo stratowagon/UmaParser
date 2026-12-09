@@ -37,20 +37,10 @@ internal static class OutfitNicknameSync
     public static string CommentFor(OutfitNicknameCard card)
     {
         var parts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(card.ShortName))
-        {
-            parts.Add(Collapse(card.ShortName));
-        }
 
-        parts.Add((card.CardId % 100).ToString("00", CultureInfo.InvariantCulture));
         if (!string.IsNullOrWhiteSpace(card.CardName))
         {
             parts.Add(Collapse(card.CardName));
-        }
-
-        if (!string.IsNullOrWhiteSpace(card.OutfitTitle))
-        {
-            parts.Add(Collapse(card.OutfitTitle));
         }
 
         return string.Join(" · ", parts);
