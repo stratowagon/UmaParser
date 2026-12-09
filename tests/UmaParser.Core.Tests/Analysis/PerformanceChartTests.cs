@@ -122,11 +122,14 @@ public sealed class PerformanceChartTests
         Assert.Equal(19_700, row.Max);
         Assert.Equal(19_700, row.Median);
         Assert.Equal(19_700, row.P90);
-        Assert.Contains("Special Week · Sprint · Front", row.Tooltip);
+        Assert.Contains("Special Week", row.Tooltip);
+        Assert.Contains("Sprint · Front · 1 race", row.Tooltip);
+        Assert.Contains("Grade 0", row.Tooltip);
+        Assert.Contains("id 1", row.Tooltip);
         Assert.Contains("Average 19,700    Median 19,700    P90 19,700", row.Tooltip);
         Assert.Contains("Finish + margin    15,000", row.Tooltip);
         Assert.Contains("White skills    500", row.Tooltip);
-        Assert.Equal(8, row.Tooltip.Split('\n').Length);
+        Assert.Equal(11, row.Tooltip.Split('\n').Length);
         Assert.DoesNotContain("Ace", row.Tooltip);
         Assert.DoesNotContain("Support", row.Tooltip);
         Assert.DoesNotContain("%", row.Tooltip);
@@ -249,7 +252,7 @@ public sealed class PerformanceChartTests
             Assert.DoesNotContain("Ace", row.Subtitle);
             Assert.DoesNotContain("Support", row.Subtitle);
             Assert.DoesNotContain("%", row.Tooltip);
-            Assert.True(row.Tooltip.Split('\n').Length <= 8, row.Tooltip);
+            Assert.True(row.Tooltip.Split('\n').Length <= 12, row.Tooltip);
 
             foreach (TeamTrialResult trial in trials)
             {

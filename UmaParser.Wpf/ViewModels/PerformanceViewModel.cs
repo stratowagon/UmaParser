@@ -22,8 +22,9 @@ public sealed class PerformanceSortChoice
 /// <summary>
 /// Performance tab state. A Team Trials drop fills <see cref="Chart"/> once, including a mixed roster.
 /// Changing the sort key reorders those rows and does not read the capture files again.
-/// The sort metric, direction, and sample thresholds are stored in settings.json, the same file as ColorMode.
-/// Sort is written when it changes. Thresholds are written from Options.
+/// The sort metric, direction, sample thresholds, and current-team checkbox are stored in settings.json,
+/// the same file as ColorMode. Sort and the checkbox are written when they change. Thresholds are written
+/// from Options. The name filter is kept for this window only.
 /// </summary>
 public sealed class PerformanceViewModel : ObservableObject
 {
@@ -33,8 +34,11 @@ public sealed class PerformanceViewModel : ObservableObject
     private PerformanceSortChoice _selectedSort;
     private PerformanceSampleThresholds _thresholds = PerformanceSampleThresholds.Default;
     private bool _ascending = true;
+    private bool _onlyCurrentTeam;
     private bool _showChart;
+    private string _nameFilter = "";
     private string _summary = "";
+    private string _countHint = "";
     private string _emptyMessage = PerformanceChartEngine.DropMessage;
 
     public PerformanceViewModel()
@@ -56,16 +60,46 @@ public sealed class PerformanceViewModel : ObservableObject
         ];
         (PerformanceSortKey key, bool ascending) = PerformanceSortPreferences.Load(settingsPath);
         _thresholds = PerformanceSamplePreferences.Load(settingsPath);
+        _onlyCurrentTeam = PerformanceCurrentTeamPreferences.Load(settingsPath);
         _selectedSort = Choice(key);
         _ascending = ascending;
         UseAscendingCommand = new RelayCommand(_ => SetAscending(true));
         UseDescendingCommand = new RelayCommand(_ => SetAscending(false));
+        ClearNameFilterCommand = new RelayCommand(_ => NameFilter = "");
     }
 
     public IReadOnlyList<PerformanceSortChoice> SortChoices { get; }
 
     public RelayCommand UseAscendingCommand { get; }
     public RelayCommand UseDescendingCommand { get; }
+    public RelayCommand ClearNameFilterCommand { get; }
+
+    public string NameFilter
+    {
+        get => _nameFilter;
+        set
+        {
+            if (SetProperty(ref _nameFilter, value ?? ""))
+            {
+                Publish();
+            }
+        }
+    }
+
+    public bool OnlyCurrentTeam
+    {
+        get => _onlyCurrentTeam;
+        set
+        {
+            if (!SetProperty(ref _onlyCurrentTeam, value))
+            {
+                return;
+            }
+
+            PerformanceCurrentTeamPreferences.Save(_settingsPath, value);
+            Publish();
+        }
+    }
 
     public PerformanceSortChoice SelectedSort
     {
@@ -112,6 +146,13 @@ public sealed class PerformanceViewModel : ObservableObject
     {
         get => _summary;
         private set => SetProperty(ref _summary, value);
+    }
+
+    /// <summary><c>n of m shown</c> while a filter is on. Empty when every loaded row is shown.</summary>
+    public string CountHint
+    {
+        get => _countHint;
+        private set => SetProperty(ref _countHint, value);
     }
 
     public string EmptyMessage
@@ -170,13 +211,25 @@ public sealed class PerformanceViewModel : ObservableObject
             Chart = null;
             ShowChart = false;
             Summary = "";
+            CountHint = "";
             EmptyMessage = _base?.EmptyMessage ?? PerformanceChartEngine.DropMessage;
             return;
         }
 
-        Chart = _base.Sorted(_selectedSort.Key, _ascending);
+        PerformanceChart sorted = _base.Sorted(_selectedSort.Key, _ascending);
+        PerformanceChartSelection selection = PerformanceChartFilter.Apply(sorted, _nameFilter, _onlyCurrentTeam);
+        Summary = PerformanceChartEngine.Describe(_base);
+        CountHint = selection.CountHint;
+        if (selection.ShownCount == 0)
+        {
+            Chart = null;
+            ShowChart = false;
+            EmptyMessage = selection.EmptyMessage;
+            return;
+        }
+
+        Chart = selection.Chart;
         ShowChart = true;
         EmptyMessage = "";
-        Summary = PerformanceChartEngine.Describe(_chart!);
     }
 }

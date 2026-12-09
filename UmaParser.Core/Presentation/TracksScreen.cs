@@ -1,5 +1,6 @@
 using UmaParser.Analysis;
 using UmaParser.Import;
+using UmaParser.MasterData;
 using UmaParser.ObjectModel;
 using UmaParser.Settings;
 
@@ -10,6 +11,18 @@ public sealed class TracksUmaOption
 {
     public required int TrainedCharaId { get; init; }
     public required string Name { get; init; }
+
+    /// <summary>Grade, stats, and the other facts that tell two builds of one outfit apart.</summary>
+    public string Detail { get; init; } = "";
+
+    /// <summary>Team Trials files this trained id appears in. 0 for a single-race option.</summary>
+    public int FileCount { get; init; }
+
+    /// <summary>
+    /// One line for a mixed roster: <c>Air Groove #1 (Late): 3 of 4 files.</c>
+    /// Empty unless this option is from a roster mismatch.
+    /// </summary>
+    public string CoverageLine { get; init; } = "";
 
     /// <summary>Set for Champions Meet, Room Match, and Practice. Null for Team Trials.</summary>
     public UmaIdentity? Identity { get; init; }
@@ -23,10 +36,9 @@ public sealed class TracksUmaOption
 /// the grid rows (including the total row), the visible columns, and the summary line.
 /// The WinForms form and the WPF <c>TracksViewModel</c> both display this. They do not
 /// decide the list themselves.
-/// A roster mismatch keeps the "consistent uma(s)" summary until the user picks a
-/// different uma. Champions Meet, Room Match, and Practice show the per-uma report
-/// line immediately. That is what the WinForms Tracks tab does. Skills pins a sentence
-/// for those single-race files too. Tracks does not.
+/// A roster mismatch shows one file-count line for the selected build. Champions Meet, Room
+/// Match, and Practice show the per-uma report line immediately. That is what the WinForms
+/// Tracks tab does. Skills pins a sentence for those single-race files too. Tracks does not.
 /// </summary>
 public sealed class TracksScreen
 {
@@ -121,39 +133,41 @@ public sealed class TracksScreen
                     return Empty;
                 }
 
-                List<TracksUmaOption> umas = RosterListing.FromTrial(trials[0])
-                    .Select(entry => new TracksUmaOption
-                    {
-                        TrainedCharaId = entry.TrainedCharaId,
-                        Name = entry.Name,
-                    })
+                UmaBuildIndex labels = UmaBuildIndex.FromTrials(trials);
+                List<TracksUmaOption> umas = trials[0].RosterTrainedCharaIds
+                    .Select(id => Option(labels, id))
                     .ToList();
                 return Build(umas, 0, trials, Array.Empty<SingleRaceParticipants>(), preferences, teamTrial: true, pinnedSummary: null);
             }
             case TeamTrialBatchKind.RosterMismatch:
             {
                 List<TeamTrialResult> trials = CopyTrials(batch);
-                RosterConsistencyReport consistency = RosterConsistencyAnalyzer.Analyze(trials);
-                List<TracksUmaOption> umas = consistency.StableCore
-                    .Select(uma => new TracksUmaOption
-                    {
-                        TrainedCharaId = uma.TrainedCharaId,
-                        Name = uma.DisplayName,
-                    })
+                UmaBuildIndex labels = UmaBuildIndex.FromTrials(trials);
+                List<TracksUmaOption> umas = labels.IdsInFirstSeenOrder
+                    .Select(id => Option(labels, id, trials.Count, placed: true))
                     .ToList();
-                string pinned = TrackCellText.ConsistentUmas(umas.Count);
                 int index = umas.Count > 0 ? 0 : -1;
-                return Build(umas, index, trials, Array.Empty<SingleRaceParticipants>(), preferences, teamTrial: true, pinnedSummary: pinned);
+                string? pinned = index < 0 ? "No umas found in the loaded Team Trials files." : null;
+                return Build(
+                    umas,
+                    index,
+                    trials,
+                    Array.Empty<SingleRaceParticipants>(),
+                    preferences,
+                    teamTrial: true,
+                    pinnedSummary: pinned);
             }
             case TeamTrialBatchKind.MixedOrNonTT:
             {
                 NonTeamTrialLoad load = singleRaceLoad ?? NonTeamTrialLoad.Collect(batch.SingleRaceImports);
+                IReadOnlyList<string> names = OutfitName.LabelAll(load.Identities);
                 List<TracksUmaOption> umas = load.Identities
-                    .Select(identity => new TracksUmaOption
+                    .Select((identity, index) => new TracksUmaOption
                     {
                         TrainedCharaId = identity.TrainedCharaId,
-                        Name = identity.GetDisplayName(),
+                        Name = names[index],
                         Identity = identity,
+                        Detail = names[index],
                     })
                     .ToList();
                 int index = umas.Count > 0 ? 0 : -1;
@@ -216,10 +230,13 @@ public sealed class TracksScreen
             ? TracksTotals.Compute(Report.Rows, _teamTrial)
             : null;
         IReadOnlyList<TracksGridRow> gridRows = TracksGridRows.Build(Report.Rows, _teamTrial);
+        string summary = !string.IsNullOrEmpty(Umas[SelectedIndex].CoverageLine)
+            ? Umas[SelectedIndex].CoverageLine
+            : TrackCellText.Report(Report);
         return new TracksScreen(
             Umas,
             SelectedIndex,
-            TrackCellText.Report(Report),
+            summary,
             Report.Rows,
             gridRows,
             columns,
@@ -264,7 +281,7 @@ public sealed class TracksScreen
             return new TracksScreen(
                 umas,
                 index,
-                pinnedSummary ?? UnavailableSummary(uma, races),
+                CoverageOr(uma, pinnedSummary) ?? UnavailableSummary(uma, races),
                 Array.Empty<TracksRow>(),
                 Array.Empty<TracksGridRow>(),
                 Array.Empty<GridColumnDefinition<TracksRow>>(),
@@ -287,7 +304,7 @@ public sealed class TracksScreen
         return new TracksScreen(
             umas,
             index,
-            pinnedSummary ?? TrackCellText.Report(report),
+            CoverageOr(uma, pinnedSummary) ?? ReportSummary(uma, trials.Count, TrackCellText.Report(report)),
             report.Rows,
             gridRows,
             columns,
@@ -320,7 +337,7 @@ public sealed class TracksScreen
             return null;
         }
 
-        List<(RaceAppearance Appearance, int Distance, string TrackName)> appearances =
+        List<TrackSample> appearances =
             RaceAppearanceBuilder.ForTracks(races, uma.Identity);
         if (appearances.Count == 0)
         {
@@ -338,6 +355,38 @@ public sealed class TracksScreen
         }
 
         return TrackCellText.Unavailable(uma.Name);
+    }
+
+    private static string? CoverageOr(TracksUmaOption uma, string? pinnedSummary) =>
+        !string.IsNullOrEmpty(uma.CoverageLine) ? uma.CoverageLine : pinnedSummary;
+
+    private static TracksUmaOption Option(UmaBuildIndex labels, int trainedCharaId, int fileCount = 0, bool placed = false)
+    {
+        if (!labels.TryGet(trainedCharaId, out UmaBuildInfo? info))
+        {
+            return new TracksUmaOption { TrainedCharaId = trainedCharaId, Name = $"#{trainedCharaId}" };
+        }
+
+        return new TracksUmaOption
+        {
+            TrainedCharaId = trainedCharaId,
+            Name = placed ? info.PlacedName : info.Label,
+            Detail = info.Tooltip(),
+            FileCount = info.FileCount,
+            CoverageLine = placed && fileCount > 0
+                ? BuildCoverageText.Selected(info.NameWithStyle, info.FileCount, fileCount)
+                : "",
+        };
+    }
+
+    private static string ReportSummary(TracksUmaOption uma, int fileCount, string report)
+    {
+        if (fileCount > 0 && uma.FileCount > 0 && uma.FileCount < fileCount)
+        {
+            return $"{uma.FileCount} of {fileCount} files. {report}";
+        }
+
+        return report;
     }
 
     private static List<TeamTrialResult> CopyTrials(TeamTrialBatch batch)

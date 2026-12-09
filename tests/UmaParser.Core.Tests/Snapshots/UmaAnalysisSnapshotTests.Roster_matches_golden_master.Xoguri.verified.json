@@ -161,7 +161,7 @@
       "TeamIndex": 1
     },
     {
-      "Name": "Maruzensky",
+      "Name": "Maruzensky (Summer)",
       "RunningStyleLabel": "Front",
       "StyleOverlap": "None",
       "Distance": "Mile",
@@ -193,7 +193,7 @@
       "TeamIndex": 1
     },
     {
-      "Name": "Oguri Cap",
+      "Name": "Oguri Cap (Christmas)",
       "RunningStyleLabel": "Pace",
       "StyleOverlap": "None",
       "Distance": "Medium",
@@ -225,7 +225,7 @@
       "TeamIndex": 2
     },
     {
-      "Name": "Mihono Bourbon",
+      "Name": "Mihono Bourbon (Valentine)",
       "RunningStyleLabel": "Front",
       "StyleOverlap": "None",
       "Distance": "Medium",
@@ -257,7 +257,7 @@
       "TeamIndex": 2
     },
     {
-      "Name": "Special Week",
+      "Name": "Special Week (Summer)",
       "RunningStyleLabel": "Late",
       "StyleOverlap": "None",
       "Distance": "Medium",
@@ -353,7 +353,7 @@
       "TeamIndex": 3
     },
     {
-      "Name": "Gold Ship",
+      "Name": "Gold Ship (Summer)",
       "RunningStyleLabel": "End",
       "StyleOverlap": "None",
       "Distance": "Long",
@@ -508,20 +508,20 @@
     },
     {
       "Distance": "Medium",
-      "CurrentAce": "Oguri Cap",
-      "BestSupport": "Special Week",
+      "CurrentAce": "Oguri Cap (Christmas)",
+      "BestSupport": "Special Week (Summer)",
       "SuggestSwap": true,
       "AceTrimmedAverage": 20450,
       "BestSupportTrimmedAverage": 21300,
       "SwapDelta": 850,
       "SwapDeltaPercent": 4.156479,
       "IsWeakSuggestion": false,
-      "Note": "Consider Special Week as ace (+850 trimmed base, 4.2% vs Oguri Cap)."
+      "Note": "Consider Special Week (Summer) as ace (+850 trimmed base, 4.2% vs Oguri Cap (Christmas))."
     },
     {
       "Distance": "Long",
       "CurrentAce": "Kitasan Black",
-      "BestSupport": "Gold Ship",
+      "BestSupport": "Gold Ship (Summer)",
       "SuggestSwap": false,
       "AceTrimmedAverage": 27600,
       "BestSupportTrimmedAverage": 20400,

@@ -77,8 +77,10 @@
             <PerformancePanel Chart="Session.Performance"
                               SortKey="Session.PerformanceSort"
                               Ascending="Session.PerformanceSortAscending"
+                              OnlyCurrentTeam="Session.PerformanceOnlyCurrentTeam"
                               OnSortKey="SetPerformanceSort"
-                              OnDirection="SetPerformanceAscending" />
+                              OnDirection="SetPerformanceAscending"
+                              OnOnlyCurrentTeam="SetOnlyCurrentTeam" />
         }
         else if (_tab == ShellTab.Skills)
         {
@@ -405,6 +407,12 @@
     private void SetPerformanceAscending(bool ascending)
     {
         Session.SetPerformanceAscending(ascending);
+        SavePreferences();
+    }
+
+    private void SetOnlyCurrentTeam(bool onlyCurrentTeam)
+    {
+        Session.SetPerformanceOnlyCurrentTeam(onlyCurrentTeam);
         SavePreferences();
     }
 

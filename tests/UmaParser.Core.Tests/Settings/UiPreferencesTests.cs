@@ -60,6 +60,24 @@ public sealed class UiPreferencesTests
         Assert.Equal(PerformanceSortKey.Average, prefs.SortKey);
         Assert.True(prefs.SortAscending);
         Assert.Equal(PerformanceSampleThresholds.Default, prefs.SampleThresholds);
+        Assert.False(prefs.OnlyCurrentTeam);
+    }
+
+    [Fact]
+    public void The_current_team_checkbox_round_trips_and_defaults_off()
+    {
+        UiPreferences missing = UiPreferences.Parse("{\"ColorMode\":\"Dark\",\"PerformanceSort\":\"P90\"}");
+        Assert.False(missing.OnlyCurrentTeam);
+        Assert.Equal(PerformanceSortKey.P90, missing.SortKey);
+
+        var prefs = new UiPreferences { PerformanceOnlyCurrentTeam = true, PerformanceSort = "Max" };
+        UiPreferences again = UiPreferences.Parse(prefs.ToJson());
+        Assert.True(again.OnlyCurrentTeam);
+        Assert.Equal("Max", again.PerformanceSort);
+
+        prefs.PerformanceOnlyCurrentTeam = false;
+        Assert.False(UiPreferences.Parse(prefs.ToJson()).OnlyCurrentTeam);
+        Assert.Equal("Max", UiPreferences.Parse(prefs.ToJson()).PerformanceSort);
     }
 
     [Fact]

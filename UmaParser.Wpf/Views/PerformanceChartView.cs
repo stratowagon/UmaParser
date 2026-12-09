@@ -60,6 +60,24 @@ public sealed class PerformanceChartView : FrameworkElement
         set => SetValue(LegendOnlyProperty, value);
     }
 
+    /// <summary>
+    /// When true, this element draws only the points axis. The scrolling chart leaves it
+    /// false and omits the axis, so the numbers stay put while the bars scroll.
+    /// </summary>
+    public static readonly DependencyProperty AxisOnlyProperty = DependencyProperty.Register(
+        nameof(AxisOnly),
+        typeof(bool),
+        typeof(PerformanceChartView),
+        new FrameworkPropertyMetadata(
+            false,
+            FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public bool AxisOnly
+    {
+        get => (bool)GetValue(AxisOnlyProperty);
+        set => SetValue(AxisOnlyProperty, value);
+    }
+
     public PerformanceChartView()
     {
         SnapsToDevicePixels = true;
@@ -98,7 +116,12 @@ public sealed class PerformanceChartView : FrameworkElement
             return new Size(0, 0);
         }
 
-        return new Size(width, AxisHeight + chart.Rows.Count * RowHeight + 8);
+        if (AxisOnly)
+        {
+            return new Size(width, AxisHeight);
+        }
+
+        return new Size(width, chart.Rows.Count * RowHeight + 8);
     }
 
     protected override void OnRender(DrawingContext dc)
@@ -128,21 +151,29 @@ public sealed class PerformanceChartView : FrameworkElement
         }
 
         (double axisMin, double axisMax, double step) = Axis(chart);
-        double plotTop = 0;
-        double rowsTop = plotTop + AxisHeight;
-        DrawAxis(dc, palette, axisMin, axisMax, step, plotTop);
-        for (int i = 0; i < chart.Rows.Count; i++)
+        if (AxisOnly)
         {
-            DrawRow(dc, palette, chart.Rows[i], rowsTop + i * RowHeight, axisMin, axisMax, i == _hover, i % 2 == 1);
+            if (TryFindResource("Window.Background") is Brush background)
+            {
+                dc.DrawRectangle(background, null, new Rect(0, 0, ActualWidth, AxisHeight));
+            }
+
+            DrawAxis(dc, palette, axisMin, axisMax, step, 0);
+            return;
         }
 
-        DrawTeamLine(dc, palette, chart.TeamAverage, axisMin, axisMax, rowsTop, chart.Rows.Count * RowHeight);
+        for (int i = 0; i < chart.Rows.Count; i++)
+        {
+            DrawRow(dc, palette, chart.Rows[i], i * RowHeight, axisMin, axisMax, i == _hover, i % 2 == 1);
+        }
+
+        DrawTeamLine(dc, palette, chart.TeamAverage, axisMin, axisMax, 0, chart.Rows.Count * RowHeight);
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        if (LegendOnly)
+        if (LegendOnly || AxisOnly)
         {
             return;
         }
@@ -187,13 +218,12 @@ public sealed class PerformanceChartView : FrameworkElement
             return -1;
         }
 
-        double top = AxisHeight;
-        if (point.Y < top)
+        if (point.Y < 0)
         {
             return -1;
         }
 
-        int index = (int)((point.Y - top) / RowHeight);
+        int index = (int)(point.Y / RowHeight);
         return index >= 0 && index < chart.Rows.Count ? index : -1;
     }
 
@@ -315,16 +345,17 @@ public sealed class PerformanceChartView : FrameworkElement
             dc.DrawRectangle(palette.CurrentLineup, null, new Rect(0, top + 2, 3, RowHeight - 4));
         }
 
+        const double nameLeft = 8;
         string rating = row.RankScore > 0
             ? " [" + row.RankScore.ToString("N0", CultureInfo.CurrentCulture) + "]"
             : "";
         FormattedText ratingText = LabelText(rating, 13, palette.Text);
         FormattedText name = LabelText(row.ShortName, 13, palette.Text);
-        double nameWidth = LabelWidth - ratingText.Width - 16;
+        double nameWidth = LabelWidth - ratingText.Width - nameLeft - 8;
         name.MaxTextWidth = Math.Max(24, nameWidth);
         name.Trimming = TextTrimming.CharacterEllipsis;
-        dc.DrawText(name, new Point(8, top + 2));
-        dc.DrawText(ratingText, new Point(8 + Math.Min(name.Width, name.MaxTextWidth), top + 2));
+        dc.DrawText(name, new Point(nameLeft, top + 2));
+        dc.DrawText(ratingText, new Point(nameLeft + Math.Min(name.Width, name.MaxTextWidth), top + 2));
 
         Brush raceBrush = row.SampleWarning switch
         {

@@ -147,6 +147,7 @@ public sealed class ResultsScreen
             });
         }
 
+        UmaBuildIndex labels = UmaBuildIndex.FromTrials(files.Select(file => file.Value).ToList());
         var scoreValues = new List<int>();
         int nameRows = table.Names.Count;
         for (int row = 0; row < nameRows && row < RosterGridLayout.RosterRowCount; row++)
@@ -162,13 +163,14 @@ public sealed class ResultsScreen
         for (int row = 0; row < RosterGridLayout.RosterRowCount; row++)
         {
             bool ace = RosterGridLayout.IsAceRow(row);
-            bool hasName = row < nameRows;
+            bool hasName = row < nameRows && row < table.TrainedCharaIds.Count;
+            string name = hasName ? labels.Label(table.TrainedCharaIds[row]) : "";
             var cells = new List<ResultsCell>(columns.Count)
             {
                 new()
                 {
-                    Text = hasName ? table.Names[row] : "",
-                    Value = hasName ? table.Names[row] : null,
+                    Text = name,
+                    Value = hasName ? name : null,
                     Bold = ace,
                 },
             };
@@ -235,6 +237,7 @@ public sealed class ResultsScreen
         }
 
         RosterConsistencyReport consistency = RosterConsistencyAnalyzer.Analyze(trials);
+        UmaBuildIndex labels = UmaBuildIndex.FromTrials(trials);
         var columns = new List<ResultsColumn>(files.Count);
         foreach (KeyValuePair<string, TeamTrialResult> file in files)
         {
@@ -252,12 +255,13 @@ public sealed class ResultsScreen
             var cells = new List<ResultsCell>(files.Count);
             for (int file = 0; file < files.Count; file++)
             {
-                IReadOnlyList<string> names = files[file].Value.RosterNames;
-                bool hasName = row < names.Count;
+                IReadOnlyList<int> ids = files[file].Value.RosterTrainedCharaIds;
+                bool hasName = row < ids.Count;
+                string name = hasName ? labels.Label(ids[row]) : "";
                 cells.Add(new ResultsCell
                 {
-                    Text = hasName ? names[row] : "",
-                    Value = hasName ? names[row] : null,
+                    Text = name,
+                    Value = hasName ? name : null,
                     Bold = ace,
                     Outlier = file < consistency.Outliers.GetLength(0)
                         && row < consistency.Outliers.GetLength(1)

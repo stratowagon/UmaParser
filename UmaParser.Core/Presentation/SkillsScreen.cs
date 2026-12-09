@@ -1,5 +1,6 @@
 using UmaParser.Analysis;
 using UmaParser.Import;
+using UmaParser.MasterData;
 using UmaParser.ObjectModel;
 using UmaParser.Settings;
 
@@ -10,6 +11,18 @@ public sealed class SkillsUmaOption
 {
     public required int TrainedCharaId { get; init; }
     public required string Name { get; init; }
+
+    /// <summary>Grade, stats, and the other facts that tell two builds of one outfit apart.</summary>
+    public string Detail { get; init; } = "";
+
+    /// <summary>Team Trials files this trained id appears in. 0 for a single-race option.</summary>
+    public int FileCount { get; init; }
+
+    /// <summary>
+    /// One line for a mixed roster: <c>Air Groove #1 (Late): 3 of 4 files.</c>
+    /// Empty unless this option is from a roster mismatch.
+    /// </summary>
+    public string CoverageLine { get; init; } = "";
 
     /// <summary>Set for Champions Meet, Room Match, and Practice. Null for Team Trials.</summary>
     public UmaIdentity? Identity { get; init; }
@@ -102,41 +115,41 @@ public sealed class SkillsScreen
                     return Empty;
                 }
 
-                List<SkillsUmaOption> umas = RosterListing.FromTrial(trials[0])
-                    .Select(entry => new SkillsUmaOption
-                    {
-                        TrainedCharaId = entry.TrainedCharaId,
-                        Name = entry.Name,
-                    })
+                UmaBuildIndex labels = UmaBuildIndex.FromTrials(trials);
+                List<SkillsUmaOption> umas = trials[0].RosterTrainedCharaIds
+                    .Select(id => Option(labels, id))
                     .ToList();
                 return Build(umas, 0, trials, Array.Empty<SingleRaceParticipants>(), preferences, teamTrial: true, pinnedSummary: null);
             }
             case TeamTrialBatchKind.RosterMismatch:
             {
                 List<TeamTrialResult> trials = CopyTrials(batch);
-                RosterConsistencyReport consistency = RosterConsistencyAnalyzer.Analyze(trials);
-                List<SkillsUmaOption> umas = consistency.StableCore
-                    .Select(uma => new SkillsUmaOption
-                    {
-                        TrainedCharaId = uma.TrainedCharaId,
-                        Name = uma.DisplayName,
-                    })
+                UmaBuildIndex labels = UmaBuildIndex.FromTrials(trials);
+                List<SkillsUmaOption> umas = labels.IdsInFirstSeenOrder
+                    .Select(id => Option(labels, id, trials.Count, placed: true))
                     .ToList();
-                string pinned = umas.Count > 0
-                    ? $"{umas.Count} consistent uma(s) across all {trials.Count} files (same team + style; position within team may vary)."
-                    : "No umas are consistent (same team position + style) across all files.";
                 int index = umas.Count > 0 ? 0 : -1;
-                return Build(umas, index, trials, Array.Empty<SingleRaceParticipants>(), preferences, teamTrial: true, pinnedSummary: pinned);
+                string? pinned = index < 0 ? "No umas found in the loaded Team Trials files." : null;
+                return Build(
+                    umas,
+                    index,
+                    trials,
+                    Array.Empty<SingleRaceParticipants>(),
+                    preferences,
+                    teamTrial: true,
+                    pinnedSummary: pinned);
             }
             case TeamTrialBatchKind.MixedOrNonTT:
             {
                 NonTeamTrialLoad load = singleRaceLoad ?? NonTeamTrialLoad.Collect(batch.SingleRaceImports);
+                IReadOnlyList<string> names = OutfitName.LabelAll(load.Identities);
                 List<SkillsUmaOption> umas = load.Identities
-                    .Select(identity => new SkillsUmaOption
+                    .Select((identity, index) => new SkillsUmaOption
                     {
                         TrainedCharaId = identity.TrainedCharaId,
-                        Name = identity.GetDisplayName(),
+                        Name = names[index],
                         Identity = identity,
+                        Detail = names[index],
                     })
                     .ToList();
                 string pinned = umas.Count > 0
@@ -202,10 +215,13 @@ public sealed class SkillsScreen
             GridColumnLayout.ResolveEffectiveColumns(SkillsColumnSet.All, preferences, context);
         bool pointsVisible = columns.Any(column => column.Id == GridColumnIds.Skills.PtsRace);
         List<SkillActivationRow> rows = SortRows(Report.Rows, pointsVisible);
+        string summary = !string.IsNullOrEmpty(Umas[SelectedIndex].CoverageLine)
+            ? Umas[SelectedIndex].CoverageLine
+            : FormatReport(Report);
         return new SkillsScreen(
             Umas,
             SelectedIndex,
-            FormatReport(Report),
+            summary,
             rows,
             columns,
             Report,
@@ -243,7 +259,7 @@ public sealed class SkillsScreen
         SkillActivationReport? report = TryAnalyze(uma, trials, races, teamTrial);
         if (report == null)
         {
-            string summary = pinnedSummary ?? UnavailableSummary(uma, races);
+            string summary = CoverageOr(uma, pinnedSummary) ?? UnavailableSummary(uma, races);
             return new SkillsScreen(
                 umas,
                 index,
@@ -270,7 +286,7 @@ public sealed class SkillsScreen
         return new SkillsScreen(
             umas,
             index,
-            pinnedSummary ?? FormatReport(report),
+            CoverageOr(uma, pinnedSummary) ?? ReportSummary(uma, trials.Count, FormatReport(report)),
             rows,
             columns,
             report,
@@ -278,6 +294,42 @@ public sealed class SkillsScreen
             races,
             preferences,
             teamTrial);
+    }
+
+    /// <summary>The selected build's file line, when this drop is a roster mismatch. Otherwise the caller's text.</summary>
+    private static string? CoverageOr(SkillsUmaOption uma, string? pinnedSummary) =>
+        !string.IsNullOrEmpty(uma.CoverageLine) ? uma.CoverageLine : pinnedSummary;
+
+    private static SkillsUmaOption Option(UmaBuildIndex labels, int trainedCharaId, int fileCount = 0, bool placed = false)
+    {
+        if (!labels.TryGet(trainedCharaId, out UmaBuildInfo? info))
+        {
+            return new SkillsUmaOption { TrainedCharaId = trainedCharaId, Name = $"#{trainedCharaId}" };
+        }
+
+        return new SkillsUmaOption
+        {
+            TrainedCharaId = trainedCharaId,
+            Name = placed ? info.PlacedName : info.Label,
+            Detail = info.Tooltip(),
+            FileCount = info.FileCount,
+            CoverageLine = placed && fileCount > 0
+                ? BuildCoverageText.Selected(info.NameWithStyle, info.FileCount, fileCount)
+                : "",
+        };
+    }
+
+    /// <summary>
+    /// After the user picks a build that is not in every file, keep that file count on the report line.
+    /// </summary>
+    private static string ReportSummary(SkillsUmaOption uma, int fileCount, string report)
+    {
+        if (fileCount > 0 && uma.FileCount > 0 && uma.FileCount < fileCount)
+        {
+            return $"{uma.FileCount} of {fileCount} files. {report}";
+        }
+
+        return report;
     }
 
     private static SkillActivationReport? TryAnalyze(

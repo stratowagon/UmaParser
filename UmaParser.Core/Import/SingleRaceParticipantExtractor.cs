@@ -44,7 +44,12 @@ public static class SingleRaceParticipantExtractor
             if (TryGetPropertyCI(root, "RaceCourseSet", out var rcs) && rcs.ValueKind == JsonValueKind.Object)
             {
                 result.Distance = GetIntCI(rcs, "Distance");
+                result.CourseSetId = GetIntCI(rcs, "Id");
+                result.Ground = GetIntCI(rcs, "Ground");
+                result.Turn = GetIntCI(rcs, "Turn");
+                result.InOut = GetIntCI(rcs, "Inout");
                 int trackId = GetIntCI(rcs, "RaceTrackId");
+                result.RaceTrackId = trackId;
 
                 var catalog = GameMasterService.Current.Catalog;
                 string trackName = $"Track {trackId}";
@@ -430,4 +435,19 @@ public sealed class SingleRaceParticipants
 
     public int Distance { get; set; }
     public string TrackName { get; set; } = "Unknown";
+
+    /// <summary><c>raceCourseSet.id</c> from the capture. 0 when the file has no course set.</summary>
+    public int CourseSetId { get; set; }
+
+    /// <summary><c>raceCourseSet.raceTrackId</c>.</summary>
+    public int RaceTrackId { get; set; }
+
+    /// <summary>1 turf, 2 dirt.</summary>
+    public int Ground { get; set; }
+
+    /// <summary>1 right, 2 left, 4 straight.</summary>
+    public int Turn { get; set; }
+
+    /// <summary>1 neither, 2 inner, 3 outer, 4 outer-inner. 0 when the capture omitted it.</summary>
+    public int InOut { get; set; }
 }

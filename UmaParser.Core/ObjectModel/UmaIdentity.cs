@@ -62,33 +62,28 @@ public sealed record UmaIdentity(
     /// </summary>
     public string GetDisplayName(bool includeOwner = false, bool compact = false)
     {
-        var catalog = GameMasterService.Current.Catalog;
-        string shortName = catalog.FormatCharaShortName(CharaId);
-
-        string disambig = "";
-        if (RankScore > 0)
-        {
-            // Preferred: rank score in parentheses, no "RS" prefix
-            disambig = $"({RankScore})";
-        }
-        else if (CardId > 0)
-        {
-            // Fallback differentiator (card variant) - only if no rank score
-            disambig = compact ? $"({CardId % 100:00})" : $"(var {CardId % 100:00})";
-        }
-
-        if (compact)
-        {
-            return string.IsNullOrEmpty(disambig) ? shortName : $"{shortName} {disambig}";
-        }
-
+        string label = OutfitName.FormatIdentity(this, buildNumber: 0);
         if (includeOwner && !string.IsNullOrWhiteSpace(OwnerName) && !IsLocalPlayer)
         {
-            // Brackets reserved for future owner name support, e.g. "Oguri Cap (Bojak) [16340]"
-            return $"{shortName} ({OwnerName}) {disambig}".Trim();
+            // Rank score, when present, is already at the end of the label.
+            string rank = "";
+            string body = label;
+            if (RankScore > 0)
+            {
+                string suffix = $" ({RankScore})";
+                if (label.EndsWith(suffix, StringComparison.Ordinal))
+                {
+                    body = label[..^suffix.Length];
+                    rank = suffix;
+                }
+            }
+
+            return $"{body} ({OwnerName}){rank}";
         }
 
-        return $"{shortName} {disambig}".Trim();
+        // compact used to shorten the old "(var NN)" suffix. The outfit label is already short.
+        _ = compact;
+        return label;
     }
 
     /// <summary>

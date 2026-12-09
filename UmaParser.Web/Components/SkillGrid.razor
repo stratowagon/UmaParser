@@ -1,13 +1,21 @@
+@implements IDisposable
 @if (Columns.Count > 0 && Rows.Count > 0)
 {
     <div class="grid-wrap">
-        <table>
+        <table data-grid="skills" class="@(_layout.IsFixed ? "sized" : null)" style="@_layout.TableStyle" @ref="_table">
+            <colgroup>
+                @foreach (var column in Columns)
+                {
+                    <col style="@_layout.ColStyle(column.Id)" />
+                }
+            </colgroup>
             <thead>
                 <tr>
                     @foreach (var column in Columns)
                     {
-                        <th scope="col" class="@NumClass(column.Id)" aria-sort="@Aria(column.Id)" title="@column.Tooltip">
+                        <th scope="col" data-col="@column.Id" class="@NumClass(column.Id)" aria-sort="@Aria(column.Id)" title="@column.Tooltip">
                             <button type="button" @onclick="() => OnSort(column.Id)">@column.Header @Indicator(column.Id)</button>
+                            <span class="col-resize" role="separator" aria-orientation="vertical" aria-label="@($"Resize {column.Header}")" title="Drag to resize. Double-click to fit."></span>
                         </th>
                     }
                 </tr>
@@ -19,7 +27,7 @@
                         @foreach (var column in Columns)
                         {
                             (string text, CellBand band, bool numeric) = Cell(row, column.Id);
-                            <td class="@(numeric ? "num" : null)" style="@BandStyle.For(band, Theme)">@text</td>
+                            <td class="@(numeric ? "num" : null)" style="@BandStyle.For(band, Theme)" title="@Tip(text, numeric)">@text</td>
                         }
                     </tr>
                 }
@@ -29,6 +37,9 @@
 }
 
 @code {
+    [Inject]
+    private IJSRuntime JS { get; set; } = default!;
+
     [Parameter, EditorRequired]
     public IReadOnlyList<SkillActivationRow> Rows { get; set; } = Array.Empty<SkillActivationRow>();
 
@@ -40,18 +51,34 @@
     public ColorTheme Theme { get; set; }
 
     private IReadOnlyList<SkillActivationRow>? _seen;
+    private IReadOnlyList<GridColumnDefinition<SkillActivationRow>>? _seenColumns;
     private string? _sortId;
     private bool _descending = true;
     private bool _render = true;
     private GridRenderGate _gate;
+    private ColumnWidthLayout _layout = null!;
+    private ElementReference _table;
+
+    protected override void OnInitialized()
+    {
+        _layout = new ColumnWidthLayout("skills", JS);
+        _layout.Changed += OnLayoutChanged;
+        _layout.Load();
+    }
 
     protected override void OnParametersSet()
     {
-        if (!ReferenceEquals(_seen, Rows))
+        if (!ReferenceEquals(_seen, Rows) || !ReferenceEquals(_seenColumns, Columns))
         {
+            if (!ReferenceEquals(_seen, Rows))
+            {
+                _sortId = null;
+                _descending = true;
+            }
+
             _seen = Rows;
-            _sortId = null;
-            _descending = true;
+            _seenColumns = Columns;
+            _layout.RequestMeasure(Columns.Select(column => column.Id).ToArray());
         }
 
         _render = _gate.NeedsRender(Rows, Columns, Theme);
@@ -65,7 +92,32 @@
         {
             _gate.MarkRendered(Rows, Columns, Theme);
         }
+
+        if (Columns.Count > 0 && Rows.Count > 0)
+        {
+            _layout.AfterRender(_table, Columns.Select(column => column.Id).ToArray());
+        }
     }
+
+    public void Dispose()
+    {
+        if (_layout == null)
+        {
+            return;
+        }
+
+        _layout.Changed -= OnLayoutChanged;
+        _layout.Dispose();
+    }
+
+    private void OnLayoutChanged()
+    {
+        _render = true;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private static string? Tip(string text, bool numeric) =>
+        numeric || string.IsNullOrEmpty(text) ? null : text;
 
     private string DefaultId =>
         Columns.Any(column => column.Id == GridColumnIds.Skills.PtsRace)

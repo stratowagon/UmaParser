@@ -31,19 +31,27 @@ public static class RaceAppearanceBuilder
         return appearances;
     }
 
-    public static List<(RaceAppearance Appearance, int Distance, string TrackName)> ForTracks(
+    public static List<TrackSample> ForTracks(
         IEnumerable<SingleRaceParticipants> races,
         UmaIdentity uma)
     {
-        var items = new List<(RaceAppearance Appearance, int Distance, string TrackName)>();
+        var items = new List<TrackSample>();
         foreach (SingleRaceParticipants race in races)
         {
+            TrackCourse course = TrackCourse.Capture(
+                race.CourseSetId,
+                race.RaceTrackId,
+                race.TrackName,
+                race.Distance,
+                race.Ground,
+                race.Turn,
+                race.InOut);
             foreach ((UmaIdentity identity, RaceHorseData horse) in race.LocalPlayerHorses)
             {
                 if (uma.IsSameUma(identity))
                 {
                     var appearance = new RaceAppearance(new RaceResult(), race.Simulation, horse);
-                    items.Add((appearance, race.Distance, race.TrackName));
+                    items.Add(new TrackSample(appearance, course));
                 }
             }
         }

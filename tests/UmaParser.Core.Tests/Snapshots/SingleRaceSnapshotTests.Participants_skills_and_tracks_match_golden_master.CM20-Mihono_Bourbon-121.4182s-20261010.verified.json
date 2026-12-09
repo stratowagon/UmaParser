@@ -167,12 +167,12 @@
       }
     },
     {
-      "Name": "Special Week (22561)",
+      "Name": "Special Week (Commander) (22561)",
       "TrainedCharaId": 3063,
       "CharaId": 1001,
       "RankScore": 22561,
       "Skills": {
-        "UmaName": "Special Week (22561)",
+        "UmaName": "Special Week (Commander) (22561)",
         "TrainedCharaId": 0,
         "TrialCount": 1,
         "RaceCount": 1,
@@ -307,7 +307,7 @@
         ]
       },
       "Tracks": {
-        "UmaName": "Special Week (22561)",
+        "UmaName": "Special Week (Commander) (22561)",
         "TotalRaces": 1,
         "TeamType": "Non-TT (CM/Room/Practice)",
         "Rows": [
@@ -327,12 +327,12 @@
       }
     },
     {
-      "Name": "Mihono Bourbon (21016)",
+      "Name": "Mihono Bourbon (Valentine) (21016)",
       "TrainedCharaId": 3071,
       "CharaId": 1026,
       "RankScore": 21016,
       "Skills": {
-        "UmaName": "Mihono Bourbon (21016)",
+        "UmaName": "Mihono Bourbon (Valentine) (21016)",
         "TrainedCharaId": 0,
         "TrialCount": 1,
         "RaceCount": 1,
@@ -460,7 +460,7 @@
         ]
       },
       "Tracks": {
-        "UmaName": "Mihono Bourbon (21016)",
+        "UmaName": "Mihono Bourbon (Valentine) (21016)",
         "TotalRaces": 1,
         "TeamType": "Non-TT (CM/Room/Practice)",
         "Rows": [

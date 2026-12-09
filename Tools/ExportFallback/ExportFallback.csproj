@@ -7,4 +7,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="9.0.0" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\UmaParser.Core\UmaParser.Core.csproj" />
+  </ItemGroup>
 </Project>

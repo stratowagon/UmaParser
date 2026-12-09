@@ -7,12 +7,12 @@
   "Track": "Tokyo",
   "Umas": [
     {
-      "Name": "Narita Taishin (var 01)",
+      "Name": "Narita Taishin",
       "TrainedCharaId": 0,
       "CharaId": 1050,
       "RankScore": 0,
       "Skills": {
-        "UmaName": "Narita Taishin (var 01)",
+        "UmaName": "Narita Taishin",
         "TrainedCharaId": 0,
         "TrialCount": 1,
         "RaceCount": 1,
@@ -63,7 +63,7 @@
         ]
       },
       "Tracks": {
-        "UmaName": "Narita Taishin (var 01)",
+        "UmaName": "Narita Taishin",
         "TotalRaces": 1,
         "TeamType": "Non-TT (CM/Room/Practice)",
         "Rows": [

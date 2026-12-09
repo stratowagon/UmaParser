@@ -7,12 +7,12 @@
   "Track": "Kyoto",
   "Umas": [
     {
-      "Name": "Oguri Cap (22814)",
+      "Name": "Oguri Cap (Christmas) (22814)",
       "TrainedCharaId": 2275,
       "CharaId": 1006,
       "RankScore": 22814,
       "Skills": {
-        "UmaName": "Oguri Cap (22814)",
+        "UmaName": "Oguri Cap (Christmas) (22814)",
         "TrainedCharaId": 0,
         "TrialCount": 1,
         "RaceCount": 1,
@@ -140,7 +140,7 @@
         ]
       },
       "Tracks": {
-        "UmaName": "Oguri Cap (22814)",
+        "UmaName": "Oguri Cap (Christmas) (22814)",
         "TotalRaces": 1,
         "TeamType": "Non-TT (CM/Room/Practice)",
         "Rows": [
@@ -487,12 +487,12 @@
       }
     },
     {
-      "Name": "Manhattan Cafe (var 01)",
+      "Name": "Manhattan Cafe",
       "TrainedCharaId": 2194,
       "CharaId": 1025,
       "RankScore": 0,
       "Skills": {
-        "UmaName": "Manhattan Cafe (var 01)",
+        "UmaName": "Manhattan Cafe",
         "TrainedCharaId": 0,
         "TrialCount": 1,
         "RaceCount": 1,
@@ -606,7 +606,7 @@
         ]
       },
       "Tracks": {
-        "UmaName": "Manhattan Cafe (var 01)",
+        "UmaName": "Manhattan Cafe",
         "TotalRaces": 1,
         "TeamType": "Non-TT (CM/Room/Practice)",
         "Rows": [
@@ -626,12 +626,12 @@
       }
     },
     {
-      "Name": "T.M. Opera O (var 02)",
+      "Name": "T.M. Opera O (New Years)",
       "TrainedCharaId": 2403,
       "CharaId": 1015,
       "RankScore": 0,
       "Skills": {
-        "UmaName": "T.M. Opera O (var 02)",
+        "UmaName": "T.M. Opera O (New Years)",
         "TrainedCharaId": 0,
         "TrialCount": 1,
         "RaceCount": 1,
@@ -801,7 +801,7 @@
         ]
       },
       "Tracks": {
-        "UmaName": "T.M. Opera O (var 02)",
+        "UmaName": "T.M. Opera O (New Years)",
         "TotalRaces": 1,
         "TeamType": "Non-TT (CM/Room/Practice)",
         "Rows": [
@@ -821,12 +821,12 @@
       }
     },
     {
-      "Name": "El Condor Pasa (var 01)",
+      "Name": "El Condor Pasa",
       "TrainedCharaId": 2555,
       "CharaId": 1014,
       "RankScore": 0,
       "Skills": {
-        "UmaName": "El Condor Pasa (var 01)",
+        "UmaName": "El Condor Pasa",
         "TrainedCharaId": 0,
         "TrialCount": 1,
         "RaceCount": 1,
@@ -989,7 +989,7 @@
         ]
       },
       "Tracks": {
-        "UmaName": "El Condor Pasa (var 01)",
+        "UmaName": "El Condor Pasa",
         "TotalRaces": 1,
         "TeamType": "Non-TT (CM/Room/Practice)",
         "Rows": [
@@ -1009,12 +1009,12 @@
       }
     },
     {
-      "Name": "Gold Ship (var 02)",
+      "Name": "Gold Ship (Summer)",
       "TrainedCharaId": 2323,
       "CharaId": 1007,
       "RankScore": 0,
       "Skills": {
-        "UmaName": "Gold Ship (var 02)",
+        "UmaName": "Gold Ship (Summer)",
         "TrainedCharaId": 0,
         "TrialCount": 1,
         "RaceCount": 1,
@@ -1191,7 +1191,7 @@
         ]
       },
       "Tracks": {
-        "UmaName": "Gold Ship (var 02)",
+        "UmaName": "Gold Ship (Summer)",
         "TotalRaces": 1,
         "TeamType": "Non-TT (CM/Room/Practice)",
         "Rows": [
@@ -1211,12 +1211,12 @@
       }
     },
     {
-      "Name": "Special Week (var 02)",
+      "Name": "Special Week (Summer)",
       "TrainedCharaId": 2156,
       "CharaId": 1001,
       "RankScore": 0,
       "Skills": {
-        "UmaName": "Special Week (var 02)",
+        "UmaName": "Special Week (Summer)",
         "TrainedCharaId": 0,
         "TrialCount": 1,
         "RaceCount": 1,
@@ -1351,7 +1351,7 @@
         ]
       },
       "Tracks": {
-        "UmaName": "Special Week (var 02)",
+        "UmaName": "Special Week (Summer)",
         "TotalRaces": 1,
         "TeamType": "Non-TT (CM/Room/Practice)",
         "Rows": [
@@ -1371,12 +1371,12 @@
       }
     },
     {
-      "Name": "Symboli Rudolf (var 01)",
+      "Name": "Symboli Rudolf",
       "TrainedCharaId": 2699,
       "CharaId": 1017,
       "RankScore": 0,
       "Skills": {
-        "UmaName": "Symboli Rudolf (var 01)",
+        "UmaName": "Symboli Rudolf",
         "TrainedCharaId": 0,
         "TrialCount": 1,
         "RaceCount": 1,
@@ -1511,7 +1511,7 @@
         ]
       },
       "Tracks": {
-        "UmaName": "Symboli Rudolf (var 01)",
+        "UmaName": "Symboli Rudolf",
         "TotalRaces": 1,
         "TeamType": "Non-TT (CM/Room/Practice)",
         "Rows": [

@@ -32,6 +32,12 @@ internal sealed class CachedRaceCourse
     public int Ground { get; set; }
     public int Turn { get; set; }
     public int InOut { get; set; }
+
+    /// <summary><c>race_course_set.id</c>. 0 in caches written before this field existed.</summary>
+    public int CourseSetId { get; set; }
+
+    /// <summary><c>race_course_set.race_track_id</c>. 0 in caches written before this field existed.</summary>
+    public int RaceTrackId { get; set; }
 }
 
 internal sealed class CachedSkillEntry

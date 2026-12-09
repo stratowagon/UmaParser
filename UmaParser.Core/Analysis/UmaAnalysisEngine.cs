@@ -122,8 +122,10 @@ namespace UmaParser.Analysis
             }
 
             IReadOnlyList<int> ids = layout.RosterTrainedCharaIds;
+            UmaBuildIndex labels = UmaBuildIndex.FromTrials(trials);
+            IReadOnlyList<string> names = ids.Select(labels.Label).ToList();
             return Analyze(
-                layout.RosterNames,
+                names,
                 CategoryScoreMatrix.Build(trials, ids, (trial, id) => trial.UmaBaseScore(id)),
                 layout,
                 CategoryScoreMatrix.Build(trials, ids, (trial, id) => trial.UmaSkillBaseScore(id)),
@@ -748,7 +750,7 @@ namespace UmaParser.Analysis
             var trialList = trials.ToList();
 
             int totalRaces = 0;
-            var perTrack = new Dictionary<(string Name, int Distance), TrackStats>();
+            var perTrack = new Dictionary<TrackCourseKey, TrackStats>();
 
             foreach (var trial in trialList)
             {
@@ -768,19 +770,12 @@ namespace UmaParser.Analysis
                     }
 
                     catalog.TryGetRaceCourse(raceInstanceId, out var course);
-
-                    var key = course != null
-                        ? (course.Name, course.Distance)
-                        : ("Unknown", 0);
+                    TrackCourse track = course != null ? TrackCourse.From(course) : TrackCourse.Unknown;
+                    TrackCourseKey key = track.Key;
 
                     if (!perTrack.TryGetValue(key, out var stats))
                     {
-                        stats = new TrackStats
-                        {
-                            Name = course?.Name ?? "Unknown",
-                            Distance = course?.Distance ?? 0,
-                            Ground = course?.Ground ?? 0
-                        };
+                        stats = new TrackStats { Course = track };
                         perTrack[key] = stats;
                     }
 
@@ -858,11 +853,7 @@ namespace UmaParser.Analysis
                 }
             }
 
-            var rows = perTrack.Values
-                .Select(s => s.ToRow())
-                .OrderBy(r => r.Track)
-                .ThenBy(r => r.Distance)
-                .ToList();
+            var rows = Finish(perTrack);
 
             string teamType = DeriveTeamType(trialList, trainedCharaId);
 
@@ -887,24 +878,18 @@ namespace UmaParser.Analysis
         {
             var appList = appearances.ToList();
             int totalRaces = 0;
-            var perTrack = new Dictionary<(string Name, int Distance), TrackStats>();
+            var perTrack = new Dictionary<TrackCourseKey, TrackStats>();
+            var course = new TrackCourse(0, 0, "Single Race / Practice", 0, 0, 0, 0);
+            TrackCourseKey key = course.Key;
 
             foreach (var appearance in appList)
             {
                 totalRaces++;
 
-                // For non-TT we don't have reliable raceInstanceId / master course lookup.
-                // Use a generic name + distance 0 (or we could parse per-file metadata in future).
-                var key = ("Single Race / Practice", 0);
-
+                // No course metadata on this overload. One generic row, distance 0.
                 if (!perTrack.TryGetValue(key, out var stats))
                 {
-                    stats = new TrackStats
-                    {
-                        Name = key.Item1,
-                        Distance = key.Item2,
-                        Ground = 0
-                    };
+                    stats = new TrackStats { Course = course };
                     perTrack[key] = stats;
                 }
 
@@ -919,7 +904,7 @@ namespace UmaParser.Analysis
                 stats.Placements.Add(finishOrder);
 
                 // Spurt rate (use a reasonable default distance if unknown; 2000m is common for many CM)
-                int effectiveDistance = key.Item2 > 0 ? key.Item2 : 2000;
+                int effectiveDistance = course.Distance > 0 ? course.Distance : 2000;
                 float lastSpurt = horseResult.LastSpurtStartDistance;
                 if (lastSpurt >= 0)
                 {
@@ -959,11 +944,7 @@ namespace UmaParser.Analysis
                 stats.RaceCount++;
             }
 
-            var rows = perTrack.Values
-                .Select(s => s.ToRow())
-                .OrderBy(r => r.Track)
-                .ThenBy(r => r.Distance)
-                .ToList();
+            var rows = Finish(perTrack);
 
             return new TracksReport
             {
@@ -978,30 +959,24 @@ namespace UmaParser.Analysis
         /// Non-TT overload that receives per-race course metadata (parsed from the capture files).
         /// </summary>
         public static TracksReport Analyze(
-            IEnumerable<(RaceAppearance Appearance, int Distance, string TrackName)> items,
+            IEnumerable<TrackSample> items,
             string umaName)
         {
             var itemList = items.ToList();
             int totalRaces = 0;
-            var perTrack = new Dictionary<(string Name, int Distance), TrackStats>();
+            var perTrack = new Dictionary<TrackCourseKey, TrackStats>();
 
-            foreach (var (appearance, distance, trackName) in itemList)
+            foreach (TrackSample sample in itemList)
             {
                 totalRaces++;
-
-                int effDist = distance > 0 ? distance : 2000; // fallback for spurt calc
-                string name = string.IsNullOrWhiteSpace(trackName) ? "Single Race" : trackName;
-
-                var key = (name, effDist);
+                RaceAppearance appearance = sample.Appearance;
+                TrackCourse course = NormalizeSingleRace(sample.Course);
+                int effDist = course.Distance;
+                TrackCourseKey key = course.Key;
 
                 if (!perTrack.TryGetValue(key, out var stats))
                 {
-                    stats = new TrackStats
-                    {
-                        Name = name,
-                        Distance = effDist,
-                        Ground = 0
-                    };
+                    stats = new TrackStats { Course = course };
                     perTrack[key] = stats;
                 }
 
@@ -1050,11 +1025,7 @@ namespace UmaParser.Analysis
                 stats.RaceCount++;
             }
 
-            var rows = perTrack.Values
-                .Select(s => s.ToRow())
-                .OrderBy(r => r.Track)
-                .ThenBy(r => r.Distance)
-                .ToList();
+            var rows = Finish(perTrack);
 
             return new TracksReport
             {
@@ -1063,6 +1034,33 @@ namespace UmaParser.Analysis
                 TeamType = "Non-TT (CM/Room/Practice)",
                 Rows = rows
             };
+        }
+
+        private static List<TracksRow> Finish(Dictionary<TrackCourseKey, TrackStats> perTrack)
+        {
+            TrackCourse[] courses = perTrack.Values.Select(stats => stats.Course).ToArray();
+            IReadOnlyDictionary<TrackCourseKey, string> labels = TrackCourseLabels.Assign(courses);
+            return perTrack.Values
+                .Select(stats => stats.ToRow(labels[stats.Course.Key]))
+                .OrderBy(row => row.Track)
+                .ThenBy(row => row.Distance)
+                .ToList();
+        }
+
+        /// <summary>
+        /// A capture with no distance still needs a number for the spurt check. 2000m is the old fallback.
+        /// A blank name becomes "Single Race". Course set id, ground, turn, and inout are left as captured.
+        /// </summary>
+        private static TrackCourse NormalizeSingleRace(TrackCourse course)
+        {
+            string name = string.IsNullOrWhiteSpace(course.Name) ? "Single Race" : course.Name;
+            int distance = course.Distance > 0 ? course.Distance : 2000;
+            if (name == course.Name && distance == course.Distance)
+            {
+                return course;
+            }
+
+            return course with { Name = name, Distance = distance };
         }
 
         private static string DeriveTeamType(List<TeamTrialResult> trials, int trainedCharaId)
@@ -1087,16 +1085,14 @@ namespace UmaParser.Analysis
 
         private sealed class TrackStats
         {
-            public string Name { get; set; } = string.Empty;
-            public int Distance { get; set; }
-            public int Ground { get; set; }
+            public TrackCourse Course { get; set; }
             public int RaceCount { get; set; }
             public List<int> Placements { get; } = new();
             public int TotalSkillPoints { get; set; }
             public int GoodSpurtCount { get; set; }
             public int SurvivedCount { get; set; }
 
-            public TracksRow ToRow()
+            public TracksRow ToRow(string label)
             {
                 int races = RaceCount;
                 double avgPlace = races > 0 && Placements.Count > 0
@@ -1118,8 +1114,8 @@ namespace UmaParser.Analysis
 
                 return new TracksRow
                 {
-                    Track = Name,
-                    Distance = Distance,
+                    Track = label,
+                    Distance = Course.Distance,
                     Races = races,
                     AvgPlace = Math.Round(avgPlace, 2),
                     PctFirst = Math.Round(pctFirst, 1),

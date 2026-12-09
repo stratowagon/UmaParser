@@ -12,6 +12,8 @@ internal static class MasterDbReader
     /// <summary>Categories loaded from <c>master.mdb</c> on refresh. Extend when new features need more tables.</summary>
     public static readonly MasterTextCategory[] LoadedTextCategories =
     [
+        MasterTextCategory.CardName,
+        MasterTextCategory.OutfitTitle,
         MasterTextCategory.CharaShortName,
         MasterTextCategory.SkillName,
         MasterTextCategory.TeamTrialsScoreType,
@@ -197,7 +199,9 @@ internal static class MasterDbReader
                 rcs.distance,
                 rcs.ground,
                 rcs.turn,
-                rcs.inout
+                rcs.inout,
+                rcs.id as course_set_id,
+                rcs.race_track_id
             FROM race_instance ri
             JOIN race r ON r.id = ri.race_id
             JOIN race_course_set rcs ON rcs.id = r.course_set
@@ -212,7 +216,9 @@ internal static class MasterDbReader
                     reader.GetInt32(2),
                     reader.GetInt32(3),
                     reader.GetInt32(4),
-                    reader.GetInt32(5));
+                    reader.GetInt32(5),
+                    reader.GetInt32(6),
+                    reader.GetInt32(7));
             });
         return result;
     }

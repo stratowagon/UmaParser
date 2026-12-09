@@ -252,7 +252,9 @@ internal sealed class GameMasterCatalog
                         cached.Distance,
                         cached.Ground,
                         cached.Turn,
-                        cached.InOut);
+                        cached.InOut,
+                        cached.CourseSetId,
+                        cached.RaceTrackId);
                 }
             }
             SetRaceCourses(courses);
@@ -302,7 +304,9 @@ internal sealed class GameMasterCatalog
                 Distance = kv.Value.Distance,
                 Ground = kv.Value.Ground,
                 Turn = kv.Value.Turn,
-                InOut = kv.Value.InOut
+                InOut = kv.Value.InOut,
+                CourseSetId = kv.Value.CourseSetId,
+                RaceTrackId = kv.Value.RaceTrackId,
             });
 
         return cache;
