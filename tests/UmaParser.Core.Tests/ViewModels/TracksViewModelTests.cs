@@ -81,7 +81,6 @@ public sealed class TracksViewModelTests
 
         Assert.Contains(" of ", viewModel.Summary);
         Assert.DoesNotContain("builds across", viewModel.Summary);
-        Assert.Contains("builds across", viewModel.SummaryToolTip);
         string pinned = viewModel.Summary;
         viewModel.SelectedUma = viewModel.Umas[0];
         Assert.Equal(pinned, viewModel.Summary);

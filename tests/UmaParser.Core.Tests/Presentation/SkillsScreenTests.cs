@@ -60,7 +60,6 @@ public sealed class SkillsScreenTests
         Assert.Contains(screen.Umas, uma => uma.TrainedCharaId == 1792);
         Assert.Contains(" of ", screen.Summary);
         Assert.DoesNotContain("builds across", screen.Summary);
-        Assert.Contains("builds across", screen.SummaryToolTip);
         Assert.DoesNotContain("Click column headers", screen.Summary);
         Assert.NotEmpty(screen.Rows);
         Assert.Same(screen, screen.Select(0));
@@ -69,7 +68,6 @@ public sealed class SkillsScreenTests
         Assert.Contains(" of ", changed.Summary);
         Assert.DoesNotContain("builds across", changed.Summary);
         Assert.NotEqual(screen.Summary, changed.Summary);
-        Assert.Equal(screen.SummaryToolTip, changed.SummaryToolTip);
         Assert.Equal(screen.Umas[1].Name, changed.Report!.UmaName);
     }
 

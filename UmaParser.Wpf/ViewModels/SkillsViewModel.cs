@@ -19,7 +19,6 @@ public sealed class SkillsViewModel : ObservableObject
     private SkillsScreen _screen = SkillsScreen.Empty;
     private SkillsUmaOption? _selectedUma;
     private string _summary = "Drop one or more .json capture files onto this window.";
-    private string? _summaryToolTip;
     private bool _showing;
     private int _gridRevision;
 
@@ -36,13 +35,6 @@ public sealed class SkillsViewModel : ObservableObject
     {
         get => _summary;
         private set => SetProperty(ref _summary, value);
-    }
-
-    /// <summary>Full per-build file list for the summary line. Empty when there is no list.</summary>
-    public string? SummaryToolTip
-    {
-        get => _summaryToolTip;
-        private set => SetProperty(ref _summaryToolTip, value);
     }
 
     /// <summary>Columns to build in the view. DataGrid columns are not in the visual tree, so the view creates them from this list.</summary>
@@ -148,7 +140,6 @@ public sealed class SkillsViewModel : ObservableObject
             Summary = screen.Summary.Length > 0
                 ? screen.Summary
                 : "Drop one or more .json capture files onto this window.";
-            SummaryToolTip = string.IsNullOrEmpty(screen.SummaryToolTip) ? null : screen.SummaryToolTip;
             VisibleColumns = screen.Columns;
             _gridRevision++;
             OnPropertyChanged(nameof(VisibleColumns));

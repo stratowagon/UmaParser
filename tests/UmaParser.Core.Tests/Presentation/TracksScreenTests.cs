@@ -81,7 +81,6 @@ public sealed class TracksScreenTests
         Assert.Equal(labels.IdsInFirstSeenOrder, screen.Umas.Select(uma => uma.TrainedCharaId));
         Assert.Contains(" of ", screen.Summary);
         Assert.DoesNotContain("builds across", screen.Summary);
-        Assert.Contains("builds across", screen.SummaryToolTip);
         Assert.DoesNotContain("Team type:", screen.Summary);
         Assert.NotEmpty(screen.Rows);
         Assert.True(screen.GridRows[^1].IsFooter);
@@ -91,7 +90,6 @@ public sealed class TracksScreenTests
         Assert.Contains(" of ", changed.Summary);
         Assert.DoesNotContain("builds across", changed.Summary);
         Assert.NotEqual(screen.Summary, changed.Summary);
-        Assert.Equal(screen.SummaryToolTip, changed.SummaryToolTip);
         Assert.Contains("Team type:", TrackCellText.Report(changed.Report!));
         Assert.Equal(screen.Umas[1].Name, changed.Report!.UmaName);
     }
