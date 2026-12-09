@@ -80,7 +80,7 @@ if (analyzeMode)
     // Execute the user's exact mapping chain and collect (name, distance, ground, turn)
     Console.WriteLine("\n--- Running the chain query (race_instance -> race.course_set -> race_course_set -> text_data cat 35 via race_track_id) ---");
 
-    var tracks = new Dictionary<(string Name, int Distance, int Ground, int Turn), int>();  // count of definitions
+    var tracks = new Dictionary<(string Name, int Distance, int Ground, int Turn, int InOut), int>();  // count of definitions
 
     try
     {
@@ -112,18 +112,25 @@ if (analyzeMode)
             int inout = r.GetInt32(4);
             int cnt = r.GetInt32(5);
 
-            var key = (name, dist, ground, turn);
+            var key = (name, dist, ground, turn, inout);
             tracks[key] = cnt;
 
             if (rows <= 25)
             {
                 string g = ground == 1 ? "Turf" : ground == 2 ? "Dirt" : ground.ToString();
                 string t = turn == 1 ? "Right" : turn == 2 ? "Left" : turn.ToString();
-                string io = inout == 1 ? "Inner" : inout == 2 ? "Outer" : inout.ToString();
+                string io = inout switch
+                {
+                    1 => "None",
+                    2 => "Inner",
+                    3 => "Outer",
+                    4 => "OuterInner",
+                    _ => inout.ToString(),
+                };
                 Console.WriteLine($"  {name} {dist}m | {g} | turn={t} | inout={io} (defs: {cnt})");
             }
         }
-        Console.WriteLine($"\nTotal distinct (Name, Distance, Ground, Turn) from the chain: {tracks.Count} (from {rows} grouped rows)");
+        Console.WriteLine($"\nTotal distinct (Name, Distance, Ground, Turn, InOut) from the chain: {tracks.Count} (from {rows} grouped rows)");
     }
     catch (Exception ex)
     {
@@ -133,12 +140,12 @@ if (analyzeMode)
 
     // Uniqueness check on (Name + Distance) only
     Console.WriteLine("\n--- Uniqueness check: (Name + Distance) only (user's proposed key) ---");
-    var nameDistOnly = new Dictionary<(string Name, int Dist), List<(int G, int T, int Cnt)>>();
+    var nameDistOnly = new Dictionary<(string Name, int Dist), List<(int G, int T, int InOut, int Cnt)>>();
     foreach (var kv in tracks)
     {
-        var (n, d, g, t) = kv.Key;
+        var (n, d, g, t, io) = kv.Key;
         if (!nameDistOnly.TryGetValue((n, d), out var lst)) nameDistOnly[(n, d)] = lst = new();
-        lst.Add((g, t, kv.Value));
+        lst.Add((g, t, io, kv.Value));
     }
 
     int ndCollisions = 0;
@@ -146,11 +153,12 @@ if (analyzeMode)
     {
         ndCollisions++;
         Console.WriteLine($"  (Name+Dist) collision: \"{kv.Key.Name}\" {kv.Key.Dist}m");
-        foreach (var (g, t, c) in kv.Value)
+        foreach (var (g, t, io, c) in kv.Value)
         {
             string gs = g == 1 ? "Turf" : g == 2 ? "Dirt" : g.ToString();
             string ts = t == 1 ? "Right" : t == 2 ? "Left" : t.ToString();
-            Console.WriteLine($"    - ground={gs}, turn={ts}, count={c}");
+            string ios = io switch { 1 => "None", 2 => "Inner", 3 => "Outer", 4 => "OuterInner", _ => io.ToString() };
+            Console.WriteLine($"    - ground={gs}, turn={ts}, inout={ios}, count={c}");
         }
     }
     if (ndCollisions == 0)
@@ -463,6 +471,9 @@ sb.AppendLine("    {");
 using (var courseCommand = connection.CreateCommand())
 {
     // One query following the documented chain for compressed offline data.
+    // Course set id and race track id are what separate inner/outer (and turf/dirt) layouts.
+    // Re-run this tool when master.mdb changes and commit the regenerated EmbeddedMasterFallback.cs.
+    // The checked-in fallback already has ground, turn, and inout; those two ids stay 0 until this runs.
     courseCommand.CommandText = @"
         SELECT 
             ri.id,
@@ -470,7 +481,9 @@ using (var courseCommand = connection.CreateCommand())
             rcs.distance,
             rcs.ground,
             rcs.turn,
-            rcs.inout
+            rcs.inout,
+            rcs.id,
+            rcs.race_track_id
         FROM race_instance ri
         JOIN race r ON r.id = ri.race_id
         JOIN race_course_set rcs ON rcs.id = r.course_set
@@ -485,7 +498,9 @@ using (var courseCommand = connection.CreateCommand())
         int ground = reader.GetInt32(3);
         int turn = reader.GetInt32(4);
         int inout = reader.GetInt32(5);
-        sb.AppendLine($"        {{ {instanceId}, new RaceCourseInfo({instanceId}, {ToLiteral(name)}, {distance}, {ground}, {turn}, {inout}) }},");
+        int courseSetId = reader.GetInt32(6);
+        int raceTrackId = reader.GetInt32(7);
+        sb.AppendLine($"        {{ {instanceId}, new RaceCourseInfo({instanceId}, {ToLiteral(name)}, {distance}, {ground}, {turn}, {inout}, {courseSetId}, {raceTrackId}) }},");
     }
 }
 sb.AppendLine("    };");
