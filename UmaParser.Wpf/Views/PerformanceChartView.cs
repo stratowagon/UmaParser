@@ -231,30 +231,23 @@ public sealed class PerformanceChartView : FrameworkElement
 
     private double DrawLegend(DrawingContext? dc, Palette? palette, double width)
     {
-        var items = new List<(PerformanceScoreSource? Source, string Label, LegendMark Mark, int Build)>();
+        var items = new List<(PerformanceScoreSource? Source, string Label, LegendMark Mark)>();
         foreach (PerformanceScoreSource source in PerformanceScoreSources.StackOrder)
         {
-            items.Add((source, PerformanceScoreSources.Label(source), LegendMark.Swatch, 0));
+            items.Add((source, PerformanceScoreSources.Label(source), LegendMark.Swatch));
         }
 
-        items.Add((null, "P25–P75, median, min/max", LegendMark.Spread, 0));
-        items.Add((null, "P90", LegendMark.P90, 0));
-        items.Add((null, "Current lineup average", LegendMark.Team, 0));
-        items.Add((null, "Current lineup", LegendMark.Current, 0));
-        items.Add((null, "Short sample", LegendMark.SampleSoft, 0));
-        items.Add((null, "Very short sample", LegendMark.SampleHard, 0));
-        if (Chart != null)
-        {
-            foreach (int number in Chart.Rows.Select(row => row.BuildNumber).Where(number => number > 0).Distinct().OrderBy(number => number))
-            {
-                items.Add((null, "Build #" + number.ToString(CultureInfo.CurrentCulture), LegendMark.Build, number));
-            }
-        }
+        items.Add((null, "P25–P75, median, min/max", LegendMark.Spread));
+        items.Add((null, "P90", LegendMark.P90));
+        items.Add((null, "Current lineup average", LegendMark.Team));
+        items.Add((null, "Current lineup", LegendMark.Current));
+        items.Add((null, "Short sample", LegendMark.SampleSoft));
+        items.Add((null, "Very short sample", LegendMark.SampleHard));
 
         double x = 0;
         double y = 0;
         double maxWidth = Math.Max(160, width);
-        foreach ((PerformanceScoreSource? source, string label, LegendMark mark, int buildNumber) in items)
+        foreach ((PerformanceScoreSource? source, string label, LegendMark mark) in items)
         {
             FormattedText text = LabelText(label, 12, palette?.Text);
             double itemWidth = 16 + text.Width + 14;
@@ -266,7 +259,7 @@ public sealed class PerformanceChartView : FrameworkElement
 
             if (dc != null && palette != null)
             {
-                DrawMark(dc, palette, mark, source, buildNumber, x, y + 3);
+                DrawMark(dc, palette, mark, source, x, y + 3);
                 dc.DrawText(text, new Point(x + 16, y + 1));
             }
 
@@ -276,7 +269,7 @@ public sealed class PerformanceChartView : FrameworkElement
         return y + LegendRowHeight;
     }
 
-    private void DrawMark(DrawingContext dc, Palette palette, LegendMark mark, PerformanceScoreSource? source, int buildNumber, double x, double y)
+    private void DrawMark(DrawingContext dc, Palette palette, LegendMark mark, PerformanceScoreSource? source, double x, double y)
     {
         switch (mark)
         {
@@ -304,9 +297,6 @@ public sealed class PerformanceChartView : FrameworkElement
                 break;
             case LegendMark.SampleHard:
                 dc.DrawEllipse(palette.SampleHard, null, new Point(x + 6, y + 6), 4, 4);
-                break;
-            case LegendMark.Build:
-                dc.DrawRectangle(palette.BuildBrush(buildNumber), null, new Rect(x + 2, y + 2, 8, 8));
                 break;
         }
     }
@@ -355,13 +345,7 @@ public sealed class PerformanceChartView : FrameworkElement
             dc.DrawRectangle(palette.CurrentLineup, null, new Rect(0, top + 2, 3, RowHeight - 4));
         }
 
-        double nameLeft = 8;
-        if (row.BuildNumber > 0)
-        {
-            dc.DrawRectangle(palette.BuildBrush(row.BuildNumber), null, new Rect(8, top + 4, 8, 8));
-            nameLeft = 20;
-        }
-
+        const double nameLeft = 8;
         string rating = row.RankScore > 0
             ? " [" + row.RankScore.ToString("N0", CultureInfo.CurrentCulture) + "]"
             : "";
@@ -515,7 +499,6 @@ public sealed class PerformanceChartView : FrameworkElement
         Current,
         SampleSoft,
         SampleHard,
-        Build,
     }
 
     private sealed class Palette
@@ -542,28 +525,8 @@ public sealed class PerformanceChartView : FrameworkElement
         public required Brush CurrentLineup { get; init; }
         public required Brush SampleSoft { get; init; }
         public required Brush SampleHard { get; init; }
-        public required Brush Build1 { get; init; }
-        public required Brush Build2 { get; init; }
-        public required Brush Build3 { get; init; }
-        public required Brush Build4 { get; init; }
-        public required Brush Build5 { get; init; }
-        public required Brush Build6 { get; init; }
 
         public Brush Segment(PerformanceScoreSource source) => _segments[source];
-
-        public Brush BuildBrush(int number)
-        {
-            int slot = number <= 0 ? 1 : ((number - 1) % 6) + 1;
-            return slot switch
-            {
-                1 => Build1,
-                2 => Build2,
-                3 => Build3,
-                4 => Build4,
-                5 => Build5,
-                _ => Build6,
-            };
-        }
 
         public static Palette Capture(FrameworkElement owner)
         {
@@ -599,12 +562,6 @@ public sealed class PerformanceChartView : FrameworkElement
                 CurrentLineup = Solid(owner, "Performance.CurrentLineup"),
                 SampleSoft = Solid(owner, "Performance.SampleSoft"),
                 SampleHard = Solid(owner, "Performance.SampleHard"),
-                Build1 = Solid(owner, "Performance.Build1"),
-                Build2 = Solid(owner, "Performance.Build2"),
-                Build3 = Solid(owner, "Performance.Build3"),
-                Build4 = Solid(owner, "Performance.Build4"),
-                Build5 = Solid(owner, "Performance.Build5"),
-                Build6 = Solid(owner, "Performance.Build6"),
             };
         }
 

@@ -87,8 +87,6 @@ public sealed class OutfitBuildLabelTests
         Assert.Equal("Air Groove #1", first.ShortName);
         Assert.Equal("Air Groove #1", first.Name);
         Assert.Equal("Air Groove #2", second.Name);
-        Assert.Equal(1, first.BuildNumber);
-        Assert.Equal(2, second.BuildNumber);
         Assert.Contains("1200/935/1191/703/691", second.Tooltip);
         Assert.Equal(ids, PerformanceChartEngine.Build(trials).Rows.Select(row => row.TrainedCharaId));
     }
@@ -100,7 +98,6 @@ public sealed class OutfitBuildLabelTests
         PerformanceChart chart = PerformanceChartEngine.Build(batch);
         Assert.Contains(chart.Rows, row => row.Name == "Special Week (summer)");
         Assert.DoesNotContain(chart.Rows, row => row.Name.Contains('#'));
-        Assert.All(chart.Rows.Where(row => row.Name == "Special Week (summer)"), row => Assert.Equal(0, row.BuildNumber));
 
         SkillsScreen skills = SkillsScreen.Load(batch, new());
         Assert.Contains(skills.Umas, uma => uma.Name == "Special Week (summer)");

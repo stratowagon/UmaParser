@@ -83,9 +83,6 @@ public sealed class PerformanceUmaRow
     /// </summary>
     public required string Name { get; init; }
 
-    /// <summary>1-based build index for this card. 0 when the drop has only one build of the card.</summary>
-    public int BuildNumber { get; init; }
-
     /// <summary>Portrait rating when the capture has one. Team Trials rows leave this at 0.</summary>
     public required int RankScore { get; init; }
     public required string Distance { get; init; }
@@ -397,7 +394,6 @@ public static class PerformanceChartEngine
                 ? build.Label
                 : catalog.FormatCharaShortName(CharaId);
             string name = FormatName(shortName, RankScore);
-            int buildNumber = build?.BuildNumber ?? 0;
             string subtitle = FormatSubtitle(Distance, Style, raceCount);
             string? detail = build?.ChartTooltip(subtitle);
             double average = _scores.Average();
@@ -410,7 +406,6 @@ public static class PerformanceChartEngine
                 RosterIndex = rosterIndex,
                 ShortName = shortName,
                 Name = name,
-                BuildNumber = buildNumber,
                 RankScore = RankScore,
                 Distance = Distance,
                 Style = Style,
@@ -435,7 +430,6 @@ public static class PerformanceChartEngine
                 RosterIndex = row.RosterIndex,
                 ShortName = row.ShortName,
                 Name = row.Name,
-                BuildNumber = row.BuildNumber,
                 RankScore = row.RankScore,
                 Distance = row.Distance,
                 Style = row.Style,

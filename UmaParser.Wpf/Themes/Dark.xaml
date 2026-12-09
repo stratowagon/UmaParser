@@ -81,11 +81,5 @@
     <SolidColorBrush x:Key="Performance.CurrentLineup" Color="#FF8EC8FF"/>
     <SolidColorBrush x:Key="Performance.SampleSoft" Color="#FFF0D060"/>
     <SolidColorBrush x:Key="Performance.SampleHard" Color="#FFFF8A78"/>
-    <SolidColorBrush x:Key="Performance.Build1" Color="#FFF0A0BC"/>
-    <SolidColorBrush x:Key="Performance.Build2" Color="#FF7DCEC0"/>
-    <SolidColorBrush x:Key="Performance.Build3" Color="#FFF0B56A"/>
-    <SolidColorBrush x:Key="Performance.Build4" Color="#FFC4B6E8"/>
-    <SolidColorBrush x:Key="Performance.Build5" Color="#FF8FBFA8"/>
-    <SolidColorBrush x:Key="Performance.Build6" Color="#FF9EC4DC"/>
 
 </ResourceDictionary>

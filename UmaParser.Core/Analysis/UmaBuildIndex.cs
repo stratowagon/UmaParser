@@ -183,9 +183,6 @@ public sealed class UmaBuildIndex
     public string Label(int trainedCharaId) =>
         _byId.TryGetValue(trainedCharaId, out UmaBuildInfo? info) ? info.Label : $"#{trainedCharaId}";
 
-    public int BuildNumber(int trainedCharaId) =>
-        _byId.TryGetValue(trainedCharaId, out UmaBuildInfo? info) ? info.BuildNumber : 0;
-
     private sealed class Draft
     {
         public Draft(RaceHorseData horse)
