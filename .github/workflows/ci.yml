@@ -83,3 +83,77 @@ jobs:
           dotnet publish UmaParser.Web/UmaParser.Web.csproj -c Release -o "${RUNNER_TEMP}/web"
           test -f "${RUNNER_TEMP}/web/wwwroot/index.html"
           test -f "${RUNNER_TEMP}/web/wwwroot/.nojekyll"
+
+  # Linux A/B of parse throughput. Absolute milliseconds move 20-30% on shared
+  # runners, so this job compares the pull request merge ref with the base tip
+  # in one job and gates on the median ratio. Thresholds: .github/perf-thresholds.json.
+  parse-perf:
+    name: Parse speed (A/B)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout pull request
+        uses: actions/checkout@v7
+        with:
+          path: head
+
+      - name: Checkout base
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+
+      # No NuGet cache. ParseBench and Core have no packages, so ~/.nuget/packages
+      # is never created and setup-dotnet's cache post-step fails the job.
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+
+      # The CLI reads global.json from the working directory, then parents.
+      # Commands below run from the workspace root, which is not either checkout.
+      # Without this pin the host picks the newest SDK on the image.
+      - name: Pin the .NET 8 SDK
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & "$env:GITHUB_WORKSPACE/head/.github/scripts/use-dotnet-8.ps1"
+          foreach ($tree in @('head', 'base')) {
+            Push-Location $tree
+            & "$env:GITHUB_WORKSPACE/head/.github/scripts/use-dotnet-8.ps1"
+            Pop-Location
+          }
+
+      - name: Build both benches
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The head harness is compiled against each tree's UmaParser.Core.
+          # Base does not need its own copy of the project.
+          rm -rf base/Tools/ParseBench
+          mkdir -p base/Tools
+          cp -a head/Tools/ParseBench base/Tools/ParseBench
+          dotnet build head/Tools/ParseBench/ParseBench.csproj -c Release
+          dotnet build base/Tools/ParseBench/ParseBench.csproj -c Release
+
+      - name: Interleaved parse rounds
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          IS_FORK: ${{ github.event.pull_request.head.repo.fork }}
+        run: |
+          set -euo pipefail
+          python3 head/.github/scripts/perf_ab.py parse \
+            --base-project "${GITHUB_WORKSPACE}/base/Tools/ParseBench/ParseBench.csproj" \
+            --head-project "${GITHUB_WORKSPACE}/head/Tools/ParseBench/ParseBench.csproj" \
+            --fixtures "${GITHUB_WORKSPACE}/head/tests/UmaParser.Core.Tests/Fixtures" \
+            --title "Parse speed" \
+            --marker "<!-- umaparser-parse-perf -->"

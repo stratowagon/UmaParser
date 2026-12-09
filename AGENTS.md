@@ -45,6 +45,7 @@ UmaParser.sln
 └── Tools/                  Dev utilities (not shipped with the app)
     ├── ExportFallback/     Regenerates EmbeddedMasterFallback.cs from master.mdb
     ├── FixtureScrubber/    Copies race JSON to a new folder with trainer ids removed
+    ├── ParseBench/         Team Trials parse timing (bind, decode, parse, total)
     ├── SkillProbe/         Skill data inspection
     └── SympathyNpcScan/    One-off data scan
 ```
@@ -79,9 +80,96 @@ dotnet run --project Tools/FixtureScrubber -- <source-folder> <dest-folder> --ow
 
 `--owner` is the in-game trainer name to replace with `Player`. Other trainer names in that file become `Trainer01`, `Trainer02`, and so on. Copy the scrubbed files into a fixtures group, update `Fixtures/manifest.json`, and re-run `dotnet test`. Golden snapshots are compared as JSON. To accept a new or changed snapshot, re-run with `UPDATE_SNAPSHOTS=1` and commit the `.verified.json` file (see the comment on `Snapshot.Match`). A corpus smoke test runs only when `UMAPARSER_CORPUS` points at a folder of captures; otherwise it is skipped.
 
-After changes, run `dotnet build` and `dotnet test` and confirm both succeed.
+After changes, run `dotnet build` and `dotnet test` and confirm both succeed. The allocation budget below runs as part of that test suite.
 
 Published executables land in `publish/`, `release/`, or `_publish-sc/` (all gitignored).
+
+## Parse and load speed
+
+Shared runners move a wall-clock sample by 20-30%, so these checks compare two sides of one machine, or compare allocated bytes with a checked-in budget. None of them uses an absolute millisecond limit.
+
+### Allocation budget
+
+`AllocationBudgetTests` parses every Team Trials fixture through `CaptureImportService.TryImport(fileName, utf8Bytes)`. That is the app pipeline: raw UTF-8, JSON bind, scenario decode, scenario parse, and model build. Around each file it reads `GC.GetAllocatedBytesForCurrentThread`. Two warm-up passes fill `ArrayPool` and statics. Five measured passes follow. The budget keeps the minimum of those passes, which is the steady state once rented buffers are warm.
+
+The baseline is `tests/UmaParser.Core.Tests/Import/allocation-baseline.json`. The test prints actual against baseline for every file and for the total. It fails when a file or the total is more than 15% over. That margin is the headroom for another OS or a later SDK patch. A lower number stays green. Refresh the file when a real saving should become the new budget, and review the diff before committing.
+
+Generate the file from a Release build. The comparison itself runs in Debug and Release. The updater refuses a Debug build so a Debug-only allocation cannot replace the budget CI enforces in Release.
+
+```powershell
+./.github/scripts/update-allocation-baseline.ps1
+```
+
+```bash
+./.github/scripts/update-allocation-baseline.sh
+```
+
+Both set `UPDATE_ALLOCATION_BASELINE=1` and run that one test. The same command without the script:
+
+```powershell
+$env:UPDATE_ALLOCATION_BASELINE = "1"
+dotnet test tests/UmaParser.Core.Tests/UmaParser.Core.Tests.csproj -c Release --filter FullyQualifiedName~AllocationBudgetTests
+```
+
+Adding or removing a Team Trials fixture fails the test until the baseline lists the same paths.
+
+### Parse speed on a pull request
+
+`ci.yml` runs a Linux job, **Parse speed (A/B)**, on `pull_request`. It checks out the pull request merge ref and the base tip, then builds `Tools/ParseBench` against each tree's `UmaParser.Core`. The bench project from the pull request is copied onto the base tree before that build, so both processes use the same harness. The bytes are the pull request's Team Trials fixtures (any JSON whose first 8 KB contains `race_start_params_array`, which is the same check the importer uses). `manifest.json` is skipped.
+
+The bench is one round: load the bytes, warm up, then parse the set `--repeat` times. Bind, decode, parse, and model come from `ImportPhaseTiming`. `total` is the wall clock of the timed repeats. The job runs 7 rounds and swaps which side goes first each round. It compares the median of each phase.
+
+Thresholds live in `.github/perf-thresholds.json`:
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `warnRatio` | `0.15` | total median more than 15% slower prints a warning |
+| `failRatio` | `0.30` | total median more than 30% slower fails the job |
+| `rounds` | `7` | interleaved rounds |
+| `parseRepeats` | `4` | timed passes over the fixture set inside one process |
+| `warmupRounds` | `1` | unmeasured web loads per side (the parse bench warms up inside the process) |
+
+`PERF_WARN_RATIO`, `PERF_FAIL_RATIO`, `PERF_ROUNDS`, `PERF_PARSE_REPEATS`, and `PERF_WARMUP_ROUNDS` override the file for one run. Raise `parseRepeats` when a single pass is too short and the median jitters; that replays the same bytes, which is the larger batch.
+
+The job appends a markdown table to the step summary and updates one pull request comment (`<!-- umaparser-parse-perf -->`). A fork token cannot comment. The script logs that and still enforces the threshold. Only `total` fails the job: a warning above 15%, a failure above 30%. Other phases stay in the table. A phase whose base median is at least 50 ms and which is slower than the fail ratio is marked and gets a warning annotation, and the job still passes unless `total` crossed 30%. Shorter phases (model build is well under 50 ms, and a zero on both sides is reported as no change) are too noisy for that annotation. The table includes each side's within-round spread, `(max - min) / median`, so a noisy runner is visible next to the comparison.
+
+The bench project sets server GC and turns tiered PGO off. Both sides compile that project, so the setting is shared. It is there to keep a short batch from being one workstation GC pause.
+
+The runner image also has newer SDKs. The CLI reads `global.json` from the working directory, and these jobs run from a parent of the two checkouts, so each job pins .NET 8 there with `use-dotnet-8.ps1` before `dotnet` runs. `wasm-tools` is installed for that SDK. The parse job does not enable the setup-dotnet NuGet cache: Core and the bench have no packages, and the cache post-step fails when `~/.nuget/packages` was never created.
+
+Run it locally. Point both projects at the same build to read the harness noise:
+
+```powershell
+dotnet build Tools/ParseBench/ParseBench.csproj -c Release
+python .github/scripts/perf_ab.py parse --base-project Tools/ParseBench/ParseBench.csproj --head-project Tools/ParseBench/ParseBench.csproj --fixtures tests/UmaParser.Core.Tests/Fixtures
+```
+
+`python3` is the same entry point. The script's `settings` subcommand prints the resolved thresholds.
+
+### Web load speed
+
+`.github/workflows/perf-web.yml` publishes the Release AOT build of `UmaParser.Web` for the base ref and for the pull request, serves each `wwwroot` on its own port, and drives headless Chromium with Playwright (`.github/perf-web`). The script sets `#capture-files` to the Team Trials fixtures at a fixed 1400x900 viewport and reads the `UmaParser load:` console line the shell already writes. Rounds alternate the same way as the parse job, after one unmeasured load per side. The gate is that line's `total`, with the same warn and fail ratios. The table also shows read, stage, publish, paint, bind, decode, and parse. A loading-path regression such as measuring column widths on every progress tick shows up in `paint` and `publish`, and in `total` when it is large enough to fail. The comment marker is `<!-- umaparser-web-perf -->`. One round is short enough that a single sample can move by tens of percent. The comparison uses the median of the 7 rounds. The within-side spread in the table is how a noisy runner shows up next to that median.
+
+This is its own workflow because each side is a Release AOT publish, and that compile is most of the job. `ci.yml` already publishes the web app once to prove the AOT build. Putting two more publishes on every pull request would make the main check wait on them. `perf-web.yml` runs when the pull request changes `UmaParser.Web/`, `UmaParser.Core/`, or the perf workflow and scripts; when the pull request has the `perf-web` label; or when someone starts it with `workflow_dispatch` (optional `base` input, default `master`). A short precheck skips the publishes otherwise. NuGet restore uses the `setup-dotnet` cache. The wasm workload packs and the Playwright browser download have their own cache so a rerun does not download them again.
+
+The label has to exist on the repository (`perf-web`). `workflow_dispatch` from the Actions tab runs the same job against the branch you select.
+
+Locally, with Playwright installed from `.github/perf-web` (`npm ci` and `npx playwright install chromium`), two published folders:
+
+```bash
+cd .github/perf-web
+node web-load-bench.mjs \
+  --base-wwwroot /tmp/web-base/wwwroot \
+  --head-wwwroot /tmp/web-head/wwwroot \
+  --fixtures ../../tests/UmaParser.Core.Tests/Fixtures \
+  --rounds 7 --warmup 1 --out /tmp/web-rounds
+python3 ../scripts/perf_ab.py compare \
+  --rounds-dir /tmp/web-rounds \
+  --title "Web load speed" \
+  --marker "<!-- umaparser-web-perf -->"
+```
+
+The script is run from `.github/perf-web` so Node resolves the Playwright package. `--base-url` and `--head-url` time servers that are already up. Pointing both URLs at one `dotnet run --project UmaParser.Web` (http://localhost:5280) measures harness noise and skips the AOT publish.
 
 ## Architecture rules
 

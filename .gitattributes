@@ -64,5 +64,5 @@
 
 # Minified race fixtures. Hide them from diffs and from GitHub language stats.
 # manifest.json stays visible so provenance edits still show up in review.
-tests/**/Fixtures/**/*.json linguist-generated -diff
+tests/**/Fixtures/**/*.json text eol=lf linguist-generated -diff
 tests/UmaParser.Core.Tests/Fixtures/manifest.json linguist-generated=false diff

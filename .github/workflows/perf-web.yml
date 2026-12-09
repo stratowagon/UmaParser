@@ -1,0 +1,218 @@
+# A/B of the Blazor shell's load path.
+#
+# Two Release AOT publishes dominate this job, and ci.yml already publishes the
+# web app once, so the browser comparison lives here. A precheck runs it when
+# the pull request changes UmaParser.Web, UmaParser.Core, or these perf files,
+# when the pull request carries the perf-web label, or on workflow_dispatch.
+#
+# The gate matches the parse job: .github/perf-thresholds.json, median of
+# interleaved rounds, warn above +15%, fail above +30% on the UmaParser load:
+# total. See AGENTS.md.
+
+name: Web load speed
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Git ref to compare against
+        default: master
+        required: false
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: perf-web-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+
+jobs:
+  precheck:
+    name: Decide
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - name: Checkout
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Decide
+        id: decide
+        shell: bash
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          case ",${LABELS}," in
+            *,perf-web,*)
+              echo "run=true" >> "$GITHUB_OUTPUT"
+              echo "Web load A/B is running because the pull request is labeled perf-web." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+              ;;
+          esac
+          git fetch --no-tags origin "$BASE_SHA"
+          git diff --name-only "$BASE_SHA" HEAD > "$RUNNER_TEMP/changed.txt"
+          if grep -Eq '^(UmaParser\.Web/|UmaParser\.Core/|\.github/workflows/perf-web\.yml|\.github/scripts/|\.github/perf-thresholds\.json|\.github/perf-web/)' "$RUNNER_TEMP/changed.txt"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "Web load A/B is running because Web, Core, or the perf scripts changed." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "Web load A/B skipped."
+              echo "It runs when the pull request changes UmaParser.Web, UmaParser.Core, or the perf scripts, when it has the \`perf-web\` label, or via workflow_dispatch."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  web-load:
+    name: Web load speed (A/B)
+    needs: precheck
+    if: needs.precheck.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout pull request
+        uses: actions/checkout@v7
+        with:
+          path: head
+
+      - name: Checkout base
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.base || github.event.pull_request.base.sha }}
+          path: base
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+          cache: true
+          cache-dependency-path: |
+            head/**/*.csproj
+            base/**/*.csproj
+
+      # The CLI reads global.json from the working directory, then parents.
+      # Publish and workload install run from the workspace root, which is not
+      # either checkout. Without this pin the host picks the newest SDK and
+      # installs wasm-tools for that SDK instead of net8.
+      - name: Pin the .NET 8 SDK
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & "$env:GITHUB_WORKSPACE/head/.github/scripts/use-dotnet-8.ps1"
+          foreach ($tree in @('head', 'base')) {
+            Push-Location $tree
+            & "$env:GITHUB_WORKSPACE/head/.github/scripts/use-dotnet-8.ps1"
+            Pop-Location
+          }
+
+      - name: Remember the SDK version
+        id: sdk
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${DOTNET_ROOT}"
+          version="$(dotnet --version)"
+          echo "DOTNET_ROOT=${DOTNET_ROOT} SDK=${version}"
+          [[ "$version" == 8.* ]]
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      # Workload packs are large. Restoring them skips the download on the next run.
+      # setup-dotnet still installs the SDK; this only fills the wasm packs.
+      - name: Cache wasm-tools packs
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.DOTNET_ROOT }}/packs/Microsoft.NET.Runtime.WebAssembly.Sdk
+            ${{ env.DOTNET_ROOT }}/packs/Microsoft.NETCore.App.Runtime.Mono.browser-wasm
+            ${{ env.DOTNET_ROOT }}/packs/Microsoft.NETCore.App.Runtime.AOT.linux-x64.Cross.browser-wasm
+            ${{ env.DOTNET_ROOT }}/packs/Microsoft.NET.Runtime.MonoAOTCompiler.Task
+            ${{ env.DOTNET_ROOT }}/packs/Microsoft.NET.Runtime.MonoTargets.Sdk
+            ${{ env.DOTNET_ROOT }}/packs/Microsoft.NET.Runtime.Emscripten.*
+            ${{ env.DOTNET_ROOT }}/metadata/workloads
+          key: wasm-tools-${{ steps.sdk.outputs.version }}-${{ runner.os }}
+
+      - name: Install wasm-tools
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet workload install wasm-tools
+
+      - name: Publish both web apps (Release AOT)
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet publish base/UmaParser.Web/UmaParser.Web.csproj -c Release -o "${RUNNER_TEMP}/web-base"
+          dotnet publish head/UmaParser.Web/UmaParser.Web.csproj -c Release -o "${RUNNER_TEMP}/web-head"
+          test -f "${RUNNER_TEMP}/web-base/wwwroot/index.html"
+          test -f "${RUNNER_TEMP}/web-head/wwwroot/index.html"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: head/.github/perf-web/package-lock.json
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('head/.github/perf-web/package-lock.json') }}
+
+      - name: Install Playwright
+        shell: bash
+        working-directory: head/.github/perf-web
+        run: |
+          set -euo pipefail
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Interleaved browser loads
+        shell: bash
+        working-directory: head/.github/perf-web
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.base || github.event.pull_request.base.sha }}
+          IS_FORK: ${{ github.event.pull_request.head.repo.fork }}
+        run: |
+          set -euo pipefail
+          eval "$(python3 "$GITHUB_WORKSPACE/head/.github/scripts/perf_ab.py" settings)"
+          node web-load-bench.mjs \
+            --base-wwwroot "${RUNNER_TEMP}/web-base/wwwroot" \
+            --head-wwwroot "${RUNNER_TEMP}/web-head/wwwroot" \
+            --fixtures "$GITHUB_WORKSPACE/head/tests/UmaParser.Core.Tests/Fixtures" \
+            --rounds "$rounds" \
+            --warmup "$warmup_rounds" \
+            --out "${RUNNER_TEMP}/web-rounds"
+          python3 "$GITHUB_WORKSPACE/head/.github/scripts/perf_ab.py" compare \
+            --rounds-dir "${RUNNER_TEMP}/web-rounds" \
+            --title "Web load speed" \
+            --marker "<!-- umaparser-web-perf -->" \
+            --note "Viewport 1400x900. One unmeasured warm-up load per side. total is the UmaParser load: total."
+
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-load-failure
+          path: ${{ runner.temp }}/web-rounds
+          if-no-files-found: ignore

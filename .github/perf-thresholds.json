@@ -1,0 +1,7 @@
+{
+  "warnRatio": 0.15,
+  "failRatio": 0.30,
+  "rounds": 7,
+  "parseRepeats": 4,
+  "warmupRounds": 1
+}
