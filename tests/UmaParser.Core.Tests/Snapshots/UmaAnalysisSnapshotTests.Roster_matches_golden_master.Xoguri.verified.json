@@ -161,7 +161,7 @@
       "TeamIndex": 1
     },
     {
-      "Name": "Maruzensky (stage)",
+      "Name": "Maruzensky (Summer)",
       "RunningStyleLabel": "Front",
       "StyleOverlap": "None",
       "Distance": "Mile",
@@ -193,7 +193,7 @@
       "TeamIndex": 1
     },
     {
-      "Name": "Oguri Cap (holiday)",
+      "Name": "Oguri Cap (Christmas)",
       "RunningStyleLabel": "Pace",
       "StyleOverlap": "None",
       "Distance": "Medium",
@@ -225,7 +225,7 @@
       "TeamIndex": 2
     },
     {
-      "Name": "Mihono Bourbon (Alt 2)",
+      "Name": "Mihono Bourbon (Valentine)",
       "RunningStyleLabel": "Front",
       "StyleOverlap": "None",
       "Distance": "Medium",
@@ -257,7 +257,7 @@
       "TeamIndex": 2
     },
     {
-      "Name": "Special Week (summer)",
+      "Name": "Special Week (Summer)",
       "RunningStyleLabel": "Late",
       "StyleOverlap": "None",
       "Distance": "Medium",
@@ -353,7 +353,7 @@
       "TeamIndex": 3
     },
     {
-      "Name": "Gold Ship (Alt 2)",
+      "Name": "Gold Ship (Summer)",
       "RunningStyleLabel": "End",
       "StyleOverlap": "None",
       "Distance": "Long",
@@ -508,20 +508,20 @@
     },
     {
       "Distance": "Medium",
-      "CurrentAce": "Oguri Cap (holiday)",
-      "BestSupport": "Special Week (summer)",
+      "CurrentAce": "Oguri Cap (Christmas)",
+      "BestSupport": "Special Week (Summer)",
       "SuggestSwap": true,
       "AceTrimmedAverage": 20450,
       "BestSupportTrimmedAverage": 21300,
       "SwapDelta": 850,
       "SwapDeltaPercent": 4.156479,
       "IsWeakSuggestion": false,
-      "Note": "Consider Special Week (summer) as ace (+850 trimmed base, 4.2% vs Oguri Cap (holiday))."
+      "Note": "Consider Special Week (Summer) as ace (+850 trimmed base, 4.2% vs Oguri Cap (Christmas))."
     },
     {
       "Distance": "Long",
       "CurrentAce": "Kitasan Black",
-      "BestSupport": "Gold Ship (Alt 2)",
+      "BestSupport": "Gold Ship (Summer)",
       "SuggestSwap": false,
       "AceTrimmedAverage": 27600,
       "BestSupportTrimmedAverage": 20400,

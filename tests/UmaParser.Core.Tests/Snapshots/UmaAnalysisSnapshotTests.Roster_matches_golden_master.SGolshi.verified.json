@@ -161,7 +161,7 @@
       "TeamIndex": 1
     },
     {
-      "Name": "Maruzensky (stage)",
+      "Name": "Maruzensky (Summer)",
       "RunningStyleLabel": "Front",
       "StyleOverlap": "None",
       "Distance": "Mile",
@@ -193,7 +193,7 @@
       "TeamIndex": 1
     },
     {
-      "Name": "Mihono Bourbon (Alt 2)",
+      "Name": "Mihono Bourbon (Valentine)",
       "RunningStyleLabel": "Front",
       "StyleOverlap": "None",
       "Distance": "Medium",
@@ -257,7 +257,7 @@
       "TeamIndex": 2
     },
     {
-      "Name": "Special Week (summer)",
+      "Name": "Special Week (Summer)",
       "RunningStyleLabel": "Late",
       "StyleOverlap": "None",
       "Distance": "Medium",
@@ -353,7 +353,7 @@
       "TeamIndex": 3
     },
     {
-      "Name": "Gold Ship (Alt 2)",
+      "Name": "Gold Ship (Summer)",
       "RunningStyleLabel": "End",
       "StyleOverlap": "None",
       "Distance": "Long",
@@ -497,38 +497,38 @@
     {
       "Distance": "Mile",
       "CurrentAce": "Grass Wonder",
-      "BestSupport": "Maruzensky (stage)",
+      "BestSupport": "Maruzensky (Summer)",
       "SuggestSwap": true,
       "AceTrimmedAverage": 20050,
       "BestSupportTrimmedAverage": 21000,
       "SwapDelta": 950,
       "SwapDeltaPercent": 4.738155,
       "IsWeakSuggestion": false,
-      "Note": "Consider Maruzensky (stage) as ace (+950 trimmed base, 4.7% vs Grass Wonder)."
+      "Note": "Consider Maruzensky (Summer) as ace (+950 trimmed base, 4.7% vs Grass Wonder)."
     },
     {
       "Distance": "Medium",
-      "CurrentAce": "Mihono Bourbon (Alt 2)",
-      "BestSupport": "Special Week (summer)",
+      "CurrentAce": "Mihono Bourbon (Valentine)",
+      "BestSupport": "Special Week (Summer)",
       "SuggestSwap": true,
       "AceTrimmedAverage": 17450,
       "BestSupportTrimmedAverage": 21450,
       "SwapDelta": 4000,
       "SwapDeltaPercent": 22.922636,
       "IsWeakSuggestion": false,
-      "Note": "Consider Special Week (summer) as ace (+4,000 trimmed base, 22.9% vs Mihono Bourbon (Alt 2))."
+      "Note": "Consider Special Week (Summer) as ace (+4,000 trimmed base, 22.9% vs Mihono Bourbon (Valentine))."
     },
     {
       "Distance": "Long",
       "CurrentAce": "Kitasan Black",
-      "BestSupport": "Gold Ship (Alt 2)",
+      "BestSupport": "Gold Ship (Summer)",
       "SuggestSwap": true,
       "AceTrimmedAverage": 19400,
       "BestSupportTrimmedAverage": 24950,
       "SwapDelta": 5550,
       "SwapDeltaPercent": 28.608247,
       "IsWeakSuggestion": false,
-      "Note": "Consider Gold Ship (Alt 2) as ace (+5,550 trimmed base, 28.6% vs Kitasan Black)."
+      "Note": "Consider Gold Ship (Summer) as ace (+5,550 trimmed base, 28.6% vs Kitasan Black)."
     },
     {
       "Distance": "Dirt",

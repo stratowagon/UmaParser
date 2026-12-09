@@ -2,7 +2,7 @@ namespace UmaParser.MasterData;
 
 /// <summary>
 /// Hand-edited nicknames for alternate outfit cards. Original cards (id ending in 01) are not listed.
-/// Each line is a card id, a nickname, and a comment: short name, variant, card name, outfit title.
+/// Each line is a card id, a nickname, and a comment with the full card name.
 /// Alt N is a placeholder (N is the variant with no leading zero). ExportFallback keeps every
 /// other value, refreshes the comments from master data, adds placeholders for new alternate cards,
 /// and sorts by card id.

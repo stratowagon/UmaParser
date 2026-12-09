@@ -7,12 +7,12 @@
   "Track": "Nakayama",
   "Umas": [
     {
-      "Name": "Special Week (commander)",
+      "Name": "Special Week (Commander)",
       "TrainedCharaId": 3063,
       "CharaId": 1001,
       "RankScore": 0,
       "Skills": {
-        "UmaName": "Special Week (commander)",
+        "UmaName": "Special Week (Commander)",
         "TrainedCharaId": 0,
         "TrialCount": 1,
         "RaceCount": 1,
@@ -147,7 +147,7 @@
         ]
       },
       "Tracks": {
-        "UmaName": "Special Week (commander)",
+        "UmaName": "Special Week (Commander)",
         "TotalRaces": 1,
         "TeamType": "Non-TT (CM/Room/Practice)",
         "Rows": [

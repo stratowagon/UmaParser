@@ -61,7 +61,7 @@ public sealed class PerformanceChartFilterTests
 
         Assert.NotEmpty(summer.Chart.Rows);
         Assert.All(summer.Chart.Rows, row => Assert.Contains("summer", row.Name, StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(summer.Chart.Rows, row => row.Name == "Special Week (summer)");
+        Assert.Contains(summer.Chart.Rows, row => row.Name == "Special Week (Summer)");
         Assert.Equal(
             summerChart.Rows.Where(row => row.Name.Contains("summer", StringComparison.OrdinalIgnoreCase)).Select(row => row.TrainedCharaId),
             summer.Chart.Rows.Select(row => row.TrainedCharaId));

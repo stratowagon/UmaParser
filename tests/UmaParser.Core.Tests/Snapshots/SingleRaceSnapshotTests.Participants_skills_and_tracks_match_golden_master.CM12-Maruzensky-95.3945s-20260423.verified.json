@@ -7,12 +7,12 @@
   "Track": "Nakayama",
   "Umas": [
     {
-      "Name": "Eishin Flash (Alt 2) (15631)",
+      "Name": "Eishin Flash (Valentine) (15631)",
       "TrainedCharaId": 1816,
       "CharaId": 1037,
       "RankScore": 15631,
       "Skills": {
-        "UmaName": "Eishin Flash (Alt 2) (15631)",
+        "UmaName": "Eishin Flash (Valentine) (15631)",
         "TrainedCharaId": 0,
         "TrialCount": 1,
         "RaceCount": 1,
@@ -105,7 +105,7 @@
         ]
       },
       "Tracks": {
-        "UmaName": "Eishin Flash (Alt 2) (15631)",
+        "UmaName": "Eishin Flash (Valentine) (15631)",
         "TotalRaces": 1,
         "TeamType": "Non-TT (CM/Room/Practice)",
         "Rows": [
@@ -278,12 +278,12 @@
       }
     },
     {
-      "Name": "Oguri Cap (holiday) (18215)",
+      "Name": "Oguri Cap (Christmas) (18215)",
       "TrainedCharaId": 1849,
       "CharaId": 1006,
       "RankScore": 18215,
       "Skills": {
-        "UmaName": "Oguri Cap (holiday) (18215)",
+        "UmaName": "Oguri Cap (Christmas) (18215)",
         "TrainedCharaId": 0,
         "TrialCount": 1,
         "RaceCount": 1,
@@ -425,7 +425,7 @@
         ]
       },
       "Tracks": {
-        "UmaName": "Oguri Cap (holiday) (18215)",
+        "UmaName": "Oguri Cap (Christmas) (18215)",
         "TotalRaces": 1,
         "TeamType": "Non-TT (CM/Room/Practice)",
         "Rows": [

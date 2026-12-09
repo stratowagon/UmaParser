@@ -34,12 +34,12 @@ public sealed class OutfitNicknameSyncTests
         OutfitNicknameSyncResult result = OutfitNicknameSync.Merge(existing, cards);
 
         Assert.Contains(
-            "[100102] = \"summer\", // Special Week · 02 · [Hopp'n♪Happy Heart] Special Week · [Hopp'n♪Happy Heart]",
+            "[100102] = \"summer\", // [Hopp'n♪Happy Heart] Special Week",
             result.Source);
         Assert.Contains(
-            "[100103] = \"Alt 3\", // Special Week · 03 · [Ruler of Japan] Special Week · [Ruler of Japan]",
+            "[100103] = \"Alt 3\", // [Ruler of Japan] Special Week",
             result.Source);
-        Assert.Contains("[100104] = \"Alt 4\", // Special Week · 04", result.Source);
+        Assert.Contains("[100104] = \"Alt 4\",", result.Source);
         Assert.Contains("[100199] = \"custom\", // keep", result.Source);
         Assert.DoesNotContain("100101", result.Source);
         Assert.DoesNotContain("original", result.Source);
@@ -81,8 +81,8 @@ public sealed class OutfitNicknameSyncTests
                 [new OutfitNicknameCard(100102, "Special Week", "Card", "Title"), new OutfitNicknameCard(100203, "Silence Suzuka", "", "")]);
             string written = File.ReadAllText(path);
             Assert.Equal(result.Source, written);
-            Assert.Contains("[100102] = \"keep\", // Special Week · 02 · Card · Title", written);
-            Assert.Contains("[100203] = \"Alt 3\", // Silence Suzuka · 03", written);
+            Assert.Contains("[100102] = \"keep\", // Card", written);
+            Assert.Contains("[100203] = \"Alt 3\",", written);
             Assert.Equal(1, result.Added);
         }
         finally
@@ -92,29 +92,15 @@ public sealed class OutfitNicknameSyncTests
     }
 
     [Fact]
-    public void Checked_in_nicknames_keep_the_sixteen_tags_and_skip_originals()
+    public void Checked_in_nicknames_skip_originals_and_keep_edited_values()
     {
-        Assert.Equal(
-            new Dictionary<int, string>
-            {
-                [100102] = "summer",
-                [100103] = "commander",
-                [100402] = "stage",
-                [100602] = "holiday",
-                [101303] = "summer",
-                [101502] = "waltz",
-                [101602] = "wolf",
-                [101702] = "autumn",
-                [101802] = "moonlight",
-                [102302] = "santa",
-                [103002] = "halloween",
-                [103102] = "cafe",
-                [103402] = "dance",
-                [104502] = "mummy",
-                [104602] = "idol",
-                [106102] = "sakura",
-            },
-            OutfitNicknames.ByCardId);
-        Assert.All(OutfitNicknames.ByCardId.Keys, id => Assert.NotEqual(1, id % 100));
+        Assert.Equal("Summer", OutfitNicknames.ByCardId[100102]);
+        Assert.Equal("Commander", OutfitNicknames.ByCardId[100103]);
+        Assert.Equal("Summer", OutfitNicknames.ByCardId[100402]);
+        Assert.All(OutfitNicknames.ByCardId, pair =>
+        {
+            Assert.NotEqual(1, pair.Key % 100);
+            Assert.False(string.IsNullOrWhiteSpace(pair.Value));
+        });
     }
 }

@@ -137,7 +137,7 @@ internal static class OutfitNicknameSync
         text.AppendLine();
         text.AppendLine("/// <summary>");
         text.AppendLine("/// Hand-edited nicknames for alternate outfit cards. Original cards (id ending in 01) are not listed.");
-        text.AppendLine("/// Each line is a card id, a nickname, and a comment: short name, variant, card name, outfit title.");
+        text.AppendLine("/// Each line is a card id, a nickname, and a comment with the full card name.");
         text.AppendLine("/// Alt N is a placeholder (N is the variant with no leading zero). ExportFallback keeps every");
         text.AppendLine("/// other value, refreshes the comments from master data, adds placeholders for new alternate cards,");
         text.AppendLine("/// and sorts by card id.");

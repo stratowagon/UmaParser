@@ -14,11 +14,11 @@ public sealed class OutfitBuildLabelTests
     public void Nicknames_and_the_alt_placeholder_build_the_outfit_label()
     {
         Assert.Equal("Special Week", OutfitName.Format(1001, 100101));
-        Assert.Equal("Special Week (summer)", OutfitName.Format(1001, 100102));
-        Assert.Equal("Special Week (commander)", OutfitName.Format(1001, 100103));
+        Assert.Equal("Special Week (Summer)", OutfitName.Format(1001, 100102));
+        Assert.Equal("Special Week (Commander)", OutfitName.Format(1001, 100103));
         Assert.Equal("Special Week (Alt 99)", OutfitName.Format(1001, 100199));
-        Assert.Equal("Silence Suzuka (Alt 2)", OutfitName.Format(1002, 100202));
-        Assert.Equal("Maruzensky (stage)", OutfitName.Format(1004, 100402));
+        Assert.Equal("Silence Suzuka (Summer)", OutfitName.Format(1002, 100202));
+        Assert.Equal("Maruzensky (Summer)", OutfitName.Format(1004, 100402));
         Assert.Equal("[Hopp'n♪Happy Heart] Special Week", GameMasterService.Current.Catalog.Format(MasterTextCategory.CardName, 100102));
         Assert.Equal("[Hopp'n♪Happy Heart]", GameMasterService.Current.Catalog.Format(MasterTextCategory.OutfitTitle, 100102));
     }
@@ -29,10 +29,10 @@ public sealed class OutfitBuildLabelTests
         UmaIdentity older = Identity(10, 100102);
         UmaIdentity newer = Identity(20, 100102);
         IReadOnlyList<string> labels = OutfitName.LabelAll([newer, older]);
-        Assert.Equal("Special Week (summer) #2", labels[0]);
-        Assert.Equal("Special Week (summer) #1", labels[1]);
-        Assert.Equal("Special Week (summer)", OutfitName.LabelAll([older]).Single());
-        Assert.Equal("Special Week (summer) (15000)", OutfitName.FormatIdentity(older with { RankScore = 15000 }, 0));
+        Assert.Equal("Special Week (Summer) #2", labels[0]);
+        Assert.Equal("Special Week (Summer) #1", labels[1]);
+        Assert.Equal("Special Week (Summer)", OutfitName.LabelAll([older]).Single());
+        Assert.Equal("Special Week (Summer) (15000)", OutfitName.FormatIdentity(older with { RankScore = 15000 }, 0));
     }
 
     [Fact]
@@ -95,11 +95,11 @@ public sealed class OutfitBuildLabelTests
     {
         TeamTrialBatch batch = TrialSets.Build("TT-K0");
         PerformanceChart chart = PerformanceChartEngine.Build(batch);
-        Assert.Contains(chart.Rows, row => row.Name == "Special Week (summer)");
+        Assert.Contains(chart.Rows, row => row.Name == "Special Week (Summer)");
         Assert.DoesNotContain(chart.Rows, row => row.Name.Contains('#'));
 
         SkillsScreen skills = SkillsScreen.Load(batch, new());
-        Assert.Contains(skills.Umas, uma => uma.Name == "Special Week (summer)");
+        Assert.Contains(skills.Umas, uma => uma.Name == "Special Week (Summer)");
         Assert.DoesNotContain(skills.Umas, uma => uma.Name.Contains('#'));
     }
 

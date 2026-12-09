@@ -7,12 +7,12 @@
   "Track": "Kyoto",
   "Umas": [
     {
-      "Name": "Oguri Cap (holiday) (22814)",
+      "Name": "Oguri Cap (Christmas) (22814)",
       "TrainedCharaId": 2275,
       "CharaId": 1006,
       "RankScore": 22814,
       "Skills": {
-        "UmaName": "Oguri Cap (holiday) (22814)",
+        "UmaName": "Oguri Cap (Christmas) (22814)",
         "TrainedCharaId": 0,
         "TrialCount": 1,
         "RaceCount": 1,
@@ -140,7 +140,7 @@
         ]
       },
       "Tracks": {
-        "UmaName": "Oguri Cap (holiday) (22814)",
+        "UmaName": "Oguri Cap (Christmas) (22814)",
         "TotalRaces": 1,
         "TeamType": "Non-TT (CM/Room/Practice)",
         "Rows": [
@@ -626,12 +626,12 @@
       }
     },
     {
-      "Name": "T.M. Opera O (waltz)",
+      "Name": "T.M. Opera O (New Years)",
       "TrainedCharaId": 2403,
       "CharaId": 1015,
       "RankScore": 0,
       "Skills": {
-        "UmaName": "T.M. Opera O (waltz)",
+        "UmaName": "T.M. Opera O (New Years)",
         "TrainedCharaId": 0,
         "TrialCount": 1,
         "RaceCount": 1,
@@ -801,7 +801,7 @@
         ]
       },
       "Tracks": {
-        "UmaName": "T.M. Opera O (waltz)",
+        "UmaName": "T.M. Opera O (New Years)",
         "TotalRaces": 1,
         "TeamType": "Non-TT (CM/Room/Practice)",
         "Rows": [
@@ -1009,12 +1009,12 @@
       }
     },
     {
-      "Name": "Gold Ship (Alt 2)",
+      "Name": "Gold Ship (Summer)",
       "TrainedCharaId": 2323,
       "CharaId": 1007,
       "RankScore": 0,
       "Skills": {
-        "UmaName": "Gold Ship (Alt 2)",
+        "UmaName": "Gold Ship (Summer)",
         "TrainedCharaId": 0,
         "TrialCount": 1,
         "RaceCount": 1,
@@ -1191,7 +1191,7 @@
         ]
       },
       "Tracks": {
-        "UmaName": "Gold Ship (Alt 2)",
+        "UmaName": "Gold Ship (Summer)",
         "TotalRaces": 1,
         "TeamType": "Non-TT (CM/Room/Practice)",
         "Rows": [
@@ -1211,12 +1211,12 @@
       }
     },
     {
-      "Name": "Special Week (summer)",
+      "Name": "Special Week (Summer)",
       "TrainedCharaId": 2156,
       "CharaId": 1001,
       "RankScore": 0,
       "Skills": {
-        "UmaName": "Special Week (summer)",
+        "UmaName": "Special Week (Summer)",
         "TrainedCharaId": 0,
         "TrialCount": 1,
         "RaceCount": 1,
@@ -1351,7 +1351,7 @@
         ]
       },
       "Tracks": {
-        "UmaName": "Special Week (summer)",
+        "UmaName": "Special Week (Summer)",
         "TotalRaces": 1,
         "TeamType": "Non-TT (CM/Room/Practice)",
         "Rows": [
