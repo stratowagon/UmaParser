@@ -11,12 +11,15 @@ namespace UmaParser.Core.Tests.Analysis;
 public sealed class OutfitBuildLabelTests
 {
     [Fact]
-    public void Tags_and_the_card_suffix_fallback_build_the_outfit_label()
+    public void Nicknames_and_the_alt_placeholder_build_the_outfit_label()
     {
         Assert.Equal("Special Week", OutfitName.Format(1001, 100101));
         Assert.Equal("Special Week (summer)", OutfitName.Format(1001, 100102));
         Assert.Equal("Special Week (commander)", OutfitName.Format(1001, 100103));
-        Assert.Equal("Special Week (99)", OutfitName.Format(1001, 100199));
+        Assert.Equal("Special Week (Alt 99)", OutfitName.Format(1001, 100199));
+        Assert.Equal("Silence Suzuka (Alt 2)", OutfitName.Format(1002, 100202));
+        Assert.Equal("Maruzensky (stage)", OutfitName.Format(1004, 100402));
+        Assert.Equal("[Hopp'n♪Happy Heart] Special Week", GameMasterService.Current.Catalog.Format(MasterTextCategory.CardName, 100102));
         Assert.Equal("[Hopp'n♪Happy Heart]", GameMasterService.Current.Catalog.Format(MasterTextCategory.OutfitTitle, 100102));
     }
 

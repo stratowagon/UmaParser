@@ -8,8 +8,8 @@ internal static class EmbeddedMasterFallback
 {
     public static void Apply(GameMasterCatalog catalog)
     {
-        catalog.MergeSection(MasterTextCategory.CardName, CardNames);
-        catalog.MergeSection(MasterTextCategory.OutfitTitle, OutfitTitles);
+        catalog.MergeSection(MasterTextCategory.CardName, Outfits.Select(pair => new KeyValuePair<int, string>(pair.Key, pair.Value.CardName)));
+        catalog.MergeSection(MasterTextCategory.OutfitTitle, Outfits.Select(pair => new KeyValuePair<int, string>(pair.Key, pair.Value.OutfitTitle)));
         catalog.MergeSection(MasterTextCategory.CharaShortName, CharaShortNames);
         catalog.MergeSection(MasterTextCategory.RaceTrackName, RaceTrackNames);
         catalog.MergeSkillEntries(Skills);
@@ -19,20 +19,14 @@ internal static class EmbeddedMasterFallback
 
     #region Embedded fallback dictionaries
 
-    // Starter titles for the cards whose official English names are quoted in the outfit-tag notes.
-    // ExportFallback replaces this whole file from master.mdb, including every category 4 and 5 row.
-    private static readonly Dictionary<int, string> CardNames = new()
+    // Starter rows until ExportFallback rewrites this file from master.mdb.
+    // Card id → character id (first four digits), full card name (category 4), outfit title (category 5).
+    // Short character names stay in CharaShortNames.
+    private static readonly Dictionary<int, OutfitRecord> Outfits = new()
     {
-        { 100101, "[Special Dreamer] Special Week" },
-        { 100102, "[Hopp'n♪Happy Heart] Special Week" },
-        { 100103, "[Ruler of Japan] Special Week" },
-    };
-
-    private static readonly Dictionary<int, string> OutfitTitles = new()
-    {
-        { 100101, "[Special Dreamer]" },
-        { 100102, "[Hopp'n♪Happy Heart]" },
-        { 100103, "[Ruler of Japan]" },
+        { 100101, new OutfitRecord(1001, "[Special Dreamer] Special Week", "[Special Dreamer]") },
+        { 100102, new OutfitRecord(1001, "[Hopp'n♪Happy Heart] Special Week", "[Hopp'n♪Happy Heart]") },
+        { 100103, new OutfitRecord(1001, "[Ruler of Japan] Special Week", "[Ruler of Japan]") },
     };
 
     private static readonly Dictionary<int, string> CharaShortNames = new()

@@ -225,7 +225,7 @@
       "TeamIndex": 2
     },
     {
-      "Name": "Mihono Bourbon (02)",
+      "Name": "Mihono Bourbon (Alt 2)",
       "RunningStyleLabel": "Front",
       "StyleOverlap": "None",
       "Distance": "Medium",
@@ -353,7 +353,7 @@
       "TeamIndex": 3
     },
     {
-      "Name": "Gold Ship (02)",
+      "Name": "Gold Ship (Alt 2)",
       "RunningStyleLabel": "End",
       "StyleOverlap": "None",
       "Distance": "Long",
@@ -521,14 +521,14 @@
     {
       "Distance": "Long",
       "CurrentAce": "Kitasan Black",
-      "BestSupport": "Gold Ship (02)",
+      "BestSupport": "Gold Ship (Alt 2)",
       "SuggestSwap": true,
       "AceTrimmedAverage": 22536,
       "BestSupportTrimmedAverage": 23786,
       "SwapDelta": 1250,
       "SwapDeltaPercent": 5.546681,
       "IsWeakSuggestion": false,
-      "Note": "Consider Gold Ship (02) as ace (+1,250 trimmed base, 5.5% vs Kitasan Black)."
+      "Note": "Consider Gold Ship (Alt 2) as ace (+1,250 trimmed base, 5.5% vs Kitasan Black)."
     },
     {
       "Distance": "Dirt",

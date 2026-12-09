@@ -193,7 +193,7 @@
       "TeamIndex": 1
     },
     {
-      "Name": "Mihono Bourbon (02)",
+      "Name": "Mihono Bourbon (Alt 2)",
       "RunningStyleLabel": "Front",
       "StyleOverlap": "None",
       "Distance": "Medium",
@@ -353,7 +353,7 @@
       "TeamIndex": 3
     },
     {
-      "Name": "Gold Ship (02)",
+      "Name": "Gold Ship (Alt 2)",
       "RunningStyleLabel": "End",
       "StyleOverlap": "None",
       "Distance": "Long",
@@ -508,7 +508,7 @@
     },
     {
       "Distance": "Medium",
-      "CurrentAce": "Mihono Bourbon (02)",
+      "CurrentAce": "Mihono Bourbon (Alt 2)",
       "BestSupport": "Special Week (summer)",
       "SuggestSwap": true,
       "AceTrimmedAverage": 17450,
@@ -516,19 +516,19 @@
       "SwapDelta": 4000,
       "SwapDeltaPercent": 22.922636,
       "IsWeakSuggestion": false,
-      "Note": "Consider Special Week (summer) as ace (+4,000 trimmed base, 22.9% vs Mihono Bourbon (02))."
+      "Note": "Consider Special Week (summer) as ace (+4,000 trimmed base, 22.9% vs Mihono Bourbon (Alt 2))."
     },
     {
       "Distance": "Long",
       "CurrentAce": "Kitasan Black",
-      "BestSupport": "Gold Ship (02)",
+      "BestSupport": "Gold Ship (Alt 2)",
       "SuggestSwap": true,
       "AceTrimmedAverage": 19400,
       "BestSupportTrimmedAverage": 24950,
       "SwapDelta": 5550,
       "SwapDeltaPercent": 28.608247,
       "IsWeakSuggestion": false,
-      "Note": "Consider Gold Ship (02) as ace (+5,550 trimmed base, 28.6% vs Kitasan Black)."
+      "Note": "Consider Gold Ship (Alt 2) as ace (+5,550 trimmed base, 28.6% vs Kitasan Black)."
     },
     {
       "Distance": "Dirt",

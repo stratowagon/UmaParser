@@ -1,32 +1,26 @@
-using System.Reflection;
-using System.Text.Json;
 using UmaParser.ObjectModel;
 
 namespace UmaParser.MasterData;
 
 /// <summary>
-/// Display name for one outfit. A tag in <c>OutfitTags.json</c> wins.
-/// A card id ending in 01 with no tag is the base character name.
-/// Any other card with no tag is the base name plus the two-digit variant.
+/// Display name for one outfit. A nickname in <c>OutfitNicknames.cs</c> wins.
+/// A card id ending in 01 is the base character name.
+/// Any other card with no nickname is the base name plus <c>Alt N</c>, where N is the variant with no leading zero.
 /// </summary>
 internal static class OutfitName
 {
-    private static readonly Lazy<IReadOnlyDictionary<int, string>> Tags = new(LoadTags);
-
     public static string Format(int charaId, int cardId)
     {
         string baseName = GameMasterService.Current.Catalog.FormatCharaShortName(charaId);
-        if (cardId > 0 && Tags.Value.TryGetValue(cardId, out string? tag) && !string.IsNullOrWhiteSpace(tag))
-        {
-            return $"{baseName} ({tag.Trim()})";
-        }
-
         if (cardId <= 0 || cardId % 100 == 1)
         {
             return baseName;
         }
 
-        return $"{baseName} ({cardId % 100:00})";
+        string nickname = OutfitNicknames.ByCardId.TryGetValue(cardId, out string? tag) && !string.IsNullOrWhiteSpace(tag)
+            ? tag.Trim()
+            : OutfitNicknameSync.Placeholder(cardId);
+        return $"{baseName} ({nickname})";
     }
 
     /// <summary>
@@ -78,32 +72,5 @@ internal static class OutfitName
         }
 
         return label;
-    }
-
-    private static IReadOnlyDictionary<int, string> LoadTags()
-    {
-        Assembly assembly = typeof(OutfitName).Assembly;
-        using Stream? stream = assembly.GetManifestResourceStream("UmaParser.MasterData.OutfitTags.json");
-        if (stream == null)
-        {
-            return new Dictionary<int, string>();
-        }
-
-        Dictionary<string, string>? raw = JsonSerializer.Deserialize<Dictionary<string, string>>(stream);
-        var tags = new Dictionary<int, string>();
-        if (raw == null)
-        {
-            return tags;
-        }
-
-        foreach ((string key, string value) in raw)
-        {
-            if (int.TryParse(key, out int cardId) && !string.IsNullOrWhiteSpace(value))
-            {
-                tags[cardId] = value.Trim();
-            }
-        }
-
-        return tags;
     }
 }

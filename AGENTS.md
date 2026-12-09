@@ -131,7 +131,9 @@ If rosters differ, the Results tab still works (with outlier highlighting) but T
 
 Skill names, character names, track names, and outfit titles come from the game's `master.mdb` SQLite database when available (auto-detected from Steam install path, or user-selected via menu). Category 6 is the short character name (index = chara id). Category 4 is the full card name and category 5 is the outfit title (index = card id). If no DB is found, the app uses **`EmbeddedMasterFallback.cs`** — a generated snapshot checked into the repo.
 
-Short outfit tags live in `UmaParser.Core/MasterData/OutfitTags.json`. That file is human-edited and embedded in Core. The key is `card_id`. The value is the tag shown in parentheses after the character name, for example `100102` → `summer` displays as `Special Week (summer)`. Write tags from the official category 5 title. Do not copy wording from GameTora or the wiki. A card with no tag uses the base name when the id ends in `01`, and `Name (NN)` otherwise. When a drop contains more than one `trained_chara_id` for the same card, the label adds `#1`, `#2`, … in ascending id order. That string is the Performance row's display label.
+Short outfit nicknames live in `UmaParser.Core/MasterData/OutfitNicknames.cs`. That file is hand-edited. The key is `card_id`. Original cards (id ending in 01) are not listed and display as the base character name. An alternate card displays as `Name (nickname)`. `Alt N` is a placeholder, where N is the variant with no leading zero (`100102` → `Alt 2`). An alternate card missing from the file uses that same text. For example `100102` → `summer` displays as `Special Week (summer)`. Write nicknames from the official category 5 title. Do not copy wording from GameTora or the wiki. When a drop contains more than one `trained_chara_id` for the same card, the label adds `#1`, `#2`, … in ascending id order. That string is the Performance row's display label.
+
+The generated fallback stores category 4 and 5 together as `Outfits`, keyed by card id, with the character id (first four digits), the full card name, and the outfit title. `CharaShortNames` stays the per-character lookup.
 
 To refresh embedded fallback data (requires a local `master.mdb`):
 
@@ -139,7 +141,7 @@ To refresh embedded fallback data (requires a local `master.mdb`):
 dotnet run --project Tools/ExportFallback/ExportFallback.csproj
 ```
 
-This overwrites `UmaParser.Core/MasterData/EmbeddedMasterFallback.cs`, including category 4 and 5, and prints every category 5 card id that is missing from `OutfitTags.json`. Commit the generated file when game data changes. Update the tag JSON by hand for new outfits you want a short name for.
+This overwrites `UmaParser.Core/MasterData/EmbeddedMasterFallback.cs` and updates `OutfitNicknames.cs` without replacing nicknames you set. It refreshes each comment from master data, adds `Alt N` for new alternate cards, and leaves every other value. Commit both files when game data changes.
 
 **Never commit `*.mdb` files** — they are gitignored.
 

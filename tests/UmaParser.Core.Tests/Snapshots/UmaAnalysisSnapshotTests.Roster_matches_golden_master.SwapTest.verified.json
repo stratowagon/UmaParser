@@ -193,7 +193,7 @@
       "TeamIndex": 1
     },
     {
-      "Name": "Mihono Bourbon (02)",
+      "Name": "Mihono Bourbon (Alt 2)",
       "RunningStyleLabel": "Front",
       "StyleOverlap": "None",
       "Distance": "Medium",
@@ -508,7 +508,7 @@
     },
     {
       "Distance": "Medium",
-      "CurrentAce": "Mihono Bourbon (02)",
+      "CurrentAce": "Mihono Bourbon (Alt 2)",
       "BestSupport": "Special Week (summer)",
       "SuggestSwap": false,
       "AceTrimmedAverage": 19760,

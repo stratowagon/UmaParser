@@ -193,7 +193,7 @@
       "TeamIndex": 1
     },
     {
-      "Name": "Mihono Bourbon (02)",
+      "Name": "Mihono Bourbon (Alt 2)",
       "RunningStyleLabel": "Front",
       "StyleOverlap": "None",
       "Distance": "Medium",
@@ -508,7 +508,7 @@
     },
     {
       "Distance": "Medium",
-      "CurrentAce": "Mihono Bourbon (02)",
+      "CurrentAce": "Mihono Bourbon (Alt 2)",
       "BestSupport": "Agnes Tachyon",
       "SuggestSwap": true,
       "AceTrimmedAverage": 16167,
@@ -516,7 +516,7 @@
       "SwapDelta": 2333,
       "SwapDeltaPercent": 14.43063,
       "IsWeakSuggestion": false,
-      "Note": "Consider Agnes Tachyon as ace (+2,333 trimmed base, 14.4% vs Mihono Bourbon (02))."
+      "Note": "Consider Agnes Tachyon as ace (+2,333 trimmed base, 14.4% vs Mihono Bourbon (Alt 2))."
     },
     {
       "Distance": "Long",

@@ -1009,12 +1009,12 @@
       }
     },
     {
-      "Name": "Gold Ship (02)",
+      "Name": "Gold Ship (Alt 2)",
       "TrainedCharaId": 2323,
       "CharaId": 1007,
       "RankScore": 0,
       "Skills": {
-        "UmaName": "Gold Ship (02)",
+        "UmaName": "Gold Ship (Alt 2)",
         "TrainedCharaId": 0,
         "TrialCount": 1,
         "RaceCount": 1,
@@ -1191,7 +1191,7 @@
         ]
       },
       "Tracks": {
-        "UmaName": "Gold Ship (02)",
+        "UmaName": "Gold Ship (Alt 2)",
         "TotalRaces": 1,
         "TeamType": "Non-TT (CM/Room/Practice)",
         "Rows": [

@@ -1,6 +1,6 @@
 ﻿using System.Text;
-using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using UmaParser.MasterData;
 
 string dbPath = args.FirstOrDefault(a => !a.StartsWith("-") && a.EndsWith(".mdb", StringComparison.OrdinalIgnoreCase))
     ?? Path.Combine(
@@ -18,12 +18,10 @@ if (!File.Exists(dbPath))
     return 1;
 }
 
-var categories = new (int Id, string FieldName, MasterTextCategory Category)[]
+var categories = new (int Id, string FieldName)[]
 {
-    (4, "CardNames", MasterTextCategory.CardName),
-    (5, "OutfitTitles", MasterTextCategory.OutfitTitle),
-    (6, "CharaShortNames", MasterTextCategory.CharaShortName),
-    (35, "RaceTrackNames", MasterTextCategory.RaceTrackName),
+    (6, "CharaShortNames"),
+    (35, "RaceTrackNames"),
 };
 
 using var connection = new SqliteConnection($"Data Source={dbPath};Mode=ReadOnly");
@@ -392,8 +390,8 @@ sb.AppendLine("internal static class EmbeddedMasterFallback");
 sb.AppendLine("{");
 sb.AppendLine("    public static void Apply(GameMasterCatalog catalog)");
 sb.AppendLine("    {");
-sb.AppendLine("        catalog.MergeSection(MasterTextCategory.CardName, CardNames);");
-sb.AppendLine("        catalog.MergeSection(MasterTextCategory.OutfitTitle, OutfitTitles);");
+sb.AppendLine("        catalog.MergeSection(MasterTextCategory.CardName, Outfits.Select(pair => new KeyValuePair<int, string>(pair.Key, pair.Value.CardName)));");
+sb.AppendLine("        catalog.MergeSection(MasterTextCategory.OutfitTitle, Outfits.Select(pair => new KeyValuePair<int, string>(pair.Key, pair.Value.OutfitTitle)));");
 sb.AppendLine("        catalog.MergeSection(MasterTextCategory.CharaShortName, CharaShortNames);");
 sb.AppendLine("        catalog.MergeSection(MasterTextCategory.RaceTrackName, RaceTrackNames);");
 sb.AppendLine("        catalog.MergeSkillEntries(Skills);");
@@ -404,7 +402,25 @@ sb.AppendLine();
 sb.AppendLine("    #region Embedded fallback dictionaries");
 sb.AppendLine();
 
-foreach (var (id, fieldName, _) in categories)
+Dictionary<int, string> cardNames = LoadTextSection(connection, 4);
+Dictionary<int, string> outfitTitles = LoadTextSection(connection, 5);
+Dictionary<int, string> shortNames = LoadTextSection(connection, 6);
+sb.AppendLine("    // Card id → character id (first four digits), full card name (category 4), outfit title (category 5).");
+sb.AppendLine("    // Short character names stay in CharaShortNames.");
+sb.AppendLine("    private static readonly Dictionary<int, OutfitRecord> Outfits = new()");
+sb.AppendLine("    {");
+foreach (int cardId in cardNames.Keys.Union(outfitTitles.Keys).OrderBy(id => id))
+{
+    string cardName = cardNames.TryGetValue(cardId, out var fullName) ? fullName : string.Empty;
+    string outfitTitle = outfitTitles.TryGetValue(cardId, out var title) ? title : string.Empty;
+    int charaId = cardId / 100;
+    sb.AppendLine($"        {{ {cardId}, new OutfitRecord({charaId}, {ToLiteral(cardName)}, {ToLiteral(outfitTitle)}) }},");
+}
+
+sb.AppendLine("    };");
+sb.AppendLine();
+
+foreach (var (id, fieldName) in categories)
 {
     sb.AppendLine($"    private static readonly Dictionary<int, string> {fieldName} = new()");
     sb.AppendLine("    {");
@@ -516,7 +532,33 @@ sb.AppendLine("}");
 Directory.CreateDirectory(Path.GetDirectoryName(outPath)!);
 File.WriteAllText(outPath, sb.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 Console.WriteLine($"Wrote {outPath}");
-ReportMissingOutfitTags(connection, outPath);
+
+var nickCards = new List<OutfitNicknameCard>();
+foreach (int cardId in cardNames.Keys.Union(outfitTitles.Keys).OrderBy(id => id))
+{
+    if (cardId % 100 == 1)
+    {
+        continue;
+    }
+
+    string shortName = shortNames.TryGetValue(cardId / 100, out var name) ? name : string.Empty;
+    string cardName = cardNames.TryGetValue(cardId, out var fullName) ? fullName : string.Empty;
+    string outfitTitle = outfitTitles.TryGetValue(cardId, out var title) ? title : string.Empty;
+    nickCards.Add(new OutfitNicknameCard(cardId, shortName, cardName, outfitTitle));
+}
+
+string nickPath = Path.Combine(Path.GetDirectoryName(outPath)!, "OutfitNicknames.cs");
+try
+{
+    OutfitNicknameSyncResult nick = OutfitNicknameSync.UpdateFile(nickPath, nickCards);
+    Console.WriteLine($"Outfit nicknames: {nick.CustomKept} custom, {nick.Placeholders} placeholders ({nick.Added} new) → {nickPath}");
+}
+catch (InvalidDataException ex)
+{
+    Console.Error.WriteLine(ex.Message);
+    return 1;
+}
+
 return 0;
 
 static string ToLiteral(string value) =>
@@ -537,62 +579,3 @@ static Dictionary<int, string> LoadTextSection(SqliteConnection connection, int 
     return result;
 }
 
-static void ReportMissingOutfitTags(SqliteConnection connection, string fallbackPath)
-{
-    string tagPath = Path.GetFullPath(Path.Combine(
-        Path.GetDirectoryName(fallbackPath)!,
-        "OutfitTags.json"));
-    var tagged = new HashSet<int>();
-    if (File.Exists(tagPath))
-    {
-        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(tagPath));
-        foreach (JsonProperty property in document.RootElement.EnumerateObject())
-        {
-            if (int.TryParse(property.Name, out int cardId))
-            {
-                tagged.Add(cardId);
-            }
-        }
-    }
-    else
-    {
-        Console.WriteLine($"Outfit tag file not found: {tagPath}");
-    }
-
-    Dictionary<int, string> titles = LoadTextSection(connection, 5);
-    Dictionary<int, string> shortNames = LoadTextSection(connection, 6);
-    int missing = 0;
-    Console.WriteLine("Card ids with a category 5 title and no outfit tag:");
-    foreach (KeyValuePair<int, string> title in titles.OrderBy(pair => pair.Key))
-    {
-        if (tagged.Contains(title.Key))
-        {
-            continue;
-        }
-
-        missing++;
-        int charaId = title.Key / 100;
-        if (!shortNames.TryGetValue(charaId, out string name) || string.IsNullOrEmpty(name))
-        {
-            name = "#" + charaId;
-        }
-        int variant = title.Key % 100;
-        string fallback = variant == 1 ? name : $"{name} ({variant:00})";
-        Console.WriteLine($"  {title.Key} {title.Value} → {fallback}");
-    }
-
-    Console.WriteLine(missing == 0
-        ? "Every category 5 card has a tag."
-        : $"{missing} card ids still use the fallback label.");
-}
-
-enum MasterTextCategory
-{
-    CardName,
-    OutfitTitle,
-    CharaShortName,
-    SkillName,
-    RaceTrackName,
-    TeamTrialsScoreType,
-    TeamTrialsScoreDesc,
-}
